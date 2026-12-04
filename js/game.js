@@ -477,6 +477,17 @@ function buildCity(){
  const flat=['#c9c3b6','#bdb6a8','#b2ab9e'].map(L),tiles=['#c4643f','#b85a3a','#cf7148'].map(L);
  let pc=[WX/2,WY/2],pa=0;for(const p of D.polys)if(p.k==='g'){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(let i=0;i<p.p.length;i+=2){x0=Math.min(x0,p.p[i]);x1=Math.max(x1,p.p[i]);y0=Math.min(y0,p.p[i+1]);y1=Math.max(y1,p.p[i+1])}if(x0>=0&&y0>=0&&x1<=WX&&y1<=WY&&(x1-x0)*(y1-y0)>pa){pa=(x1-x0)*(y1-y0);pc=[(x0+x1)/2,(y0+y1)/2]}}
  station();extras();
+ /* fachadas de los edificios corrientes: paredes con coordenadas de textura exactas (vanos de 12 m de juego, plantas de 10,5),
+    para colocar en 3D alféizares, impostas y cornisas justo donde están las ventanas pintadas */
+ const DET={sill:[],band:[],corn:[]},HID=new THREE.MeshBasicMaterial({visible:false});
+ const wallGeo=(pp,y0,y1,det)=>{const P=[],U=[],N=[],I=[];let vi=0;for(let i=0;i<pp.length-2;i+=2){const e=edgeOut(pp,i);if(e.l<1.5)continue;
+   let sx=e.ax,sy=e.ay,ux=e.ux,uy=e.uy;if(-uy*e.nx+ux*e.ny<0){sx=e.ax+ux*e.l;sy=e.ay+uy*e.l;ux=-ux;uy=-uy}
+   const nb=Math.max(1,Math.round(e.l/12)),us=nb*12/e.l,ex2=sx+ux*e.l,ey2=sy+uy*e.l;
+   P.push(sx,y0,sy, ex2,y0,ey2, ex2,y1,ey2, sx,y1,sy);U.push(0,0, nb*12,0, nb*12,y1-y0, 0,y1-y0);for(let q=0;q<4;q++)N.push(e.nx,0,e.ny);I.push(vi,vi+1,vi+2,vi,vi+2,vi+3);vi+=4;
+   if(det){const a=-Math.atan2(uy,ux),bw=e.l/nb,nf=Math.round((y1-y0)/10.5);
+    for(let b=0;b<nb;b++){const t=(b+.5)*bw,x=sx+ux*t+e.nx*.55,y=sy+uy*t+e.ny*.55;for(let f=0;f<nf;f++)DET.sill.push([x,y0+f*10.5+2.45,y,a,bw*.62])}
+    DET.corn.push([sx+ux*e.l/2+e.nx*.8,y1+.55,sy+uy*e.l/2+e.ny*.8,a,e.l+1.6]);DET.band.push([sx+ux*e.l/2+e.nx*.5,y0+.1,sy+uy*e.l/2+e.ny*.5,a,e.l+.8])}}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.setIndex(I);return g};
  let k=0;for(const p of D.polys){if(p.k!=='b')continue;const pts=[];for(let i=0;i<p.p.length-2;i+=2)pts.push(new THREE.Vector2(p.p[i],-p.p[i+1]));if(pts.length<3)continue;
   let cxp=0,cyp=0;for(const v of pts){cxp+=v.x;cyp-=v.y}cxp/=pts.length;cyp/=pts.length;
   const ds=pts.map(v=>Math.hypot(v.x-cxp,-v.y-cyp)),rm=ds.reduce((a,b)=>a+b,0)/ds.length,sd=Math.sqrt(ds.reduce((a,b)=>a+(b-rm)**2,0)/ds.length);
@@ -485,8 +496,9 @@ function buildCity(){
   const sp=g22At(cxp,cyp),near=!sp&&Math.hypot(cxp-pc[0],cyp-pc[1])<500,floors=sp?sp.f:isAl?10:near?9+((k*7)%5):6+((k*3)%3),H0=12,h=H0+(floors-1)*10.5;
   const style=sp?sp.st:isAl?'alh':near?'t0':inCD(cxp,cyp)?['cd1','cd2','cd1','cd3'][k%4]:inGZ(cxp,cyp)?['c1','c2','c3','c1','c2','c3','c2'][k%7]:['o1','o2','o1','o3','o1'][k%5],roof=(near||sp)?flat[k%flat.length]:tiles[k%tiles.length];
   let hb=1e9,ht=-1e9;for(const v of pts){const e=HT(v.x,-v.y);hb=Math.min(hb,e);ht=Math.max(ht,e)}const ex=ht-hb;
-  const shp=new THREE.Shape(pts),g0=new THREE.ExtrudeGeometry(shp,{depth:H0+ex,bevelEnabled:false});g0.rotateX(-Math.PI/2);g0.translate(0,hb-.5,0);scene.add(new THREE.Mesh(g0,[roof,sp&&sp.base?sp.base:near&&!isAl?portico:inCD(cxp,cyp)?cdShops[k%3]:inGZ(cxp,cyp)?gzShops[k%4]:shops[k%shops.length]]));
-  const g1=new THREE.ExtrudeGeometry(shp,{depth:h-H0,bevelEnabled:false});g1.rotateX(-Math.PI/2);g1.translate(0,H0+ex+hb-.5,0);scene.add(new THREE.Mesh(g1,[roof,facades[style]]));if(isAl)ALB={hb,ex,h};if(sp)(sp.kind==='w'||sp.kind==='t'?g22Extra:sp.kind==='c11'||sp.kind==='curv'?casExtra:g47Extra)(sp,p.p,hb,ex,h,H0);
+  const shp=new THREE.Shape(pts),g0=new THREE.ExtrudeGeometry(shp,{depth:H0+ex,bevelEnabled:false});g0.rotateX(-Math.PI/2);g0.translate(0,hb-.5,0);const classic=!sp&&!isAl&&!near,baseM=sp&&sp.base?sp.base:near&&!isAl?portico:inCD(cxp,cyp)?cdShops[k%3]:inGZ(cxp,cyp)?gzShops[k%4]:shops[k%shops.length];
+  scene.add(new THREE.Mesh(g0,[roof,classic?HID:baseM]));if(classic)scene.add(new THREE.Mesh(wallGeo(p.p,hb-.5,hb-.5+H0+ex,false),baseM));
+  const g1=new THREE.ExtrudeGeometry(shp,{depth:h-H0,bevelEnabled:false});g1.rotateX(-Math.PI/2);g1.translate(0,H0+ex+hb-.5,0);scene.add(new THREE.Mesh(g1,[roof,classic?HID:facades[style]]));if(classic)scene.add(new THREE.Mesh(wallGeo(p.p,hb-.5+H0+ex,hb-.5+ex+h,true),facades[style]));if(isAl)ALB={hb,ex,h};if(sp)(sp.kind==='w'||sp.kind==='t'?g22Extra:sp.kind==='c11'||sp.kind==='curv'?casExtra:g47Extra)(sp,p.p,hb,ex,h,H0);
   if(near&&!isAl){const yTop=hb-.5+H0+ex,yRoof=hb-.5+ex+h,pgeo=boxUV(22,Math.max(4,yRoof-yTop-3),2.6),pm=[];
    for(let i=0;i<p.p.length-2;i+=2){const ax=p.p[i],ay=p.p[i+1],dx=p.p[i+2]-ax,dy=p.p[i+3]-ay,Ll=Math.hypot(dx,dy);if(Ll<14)continue;const ux=dx/Ll,uy=dy/Ll,ang=Math.atan2(uy,ux);let nx=-uy,ny=ux;if(inPoly(ax+dx/2+nx*2,ay+dy/2+ny*2,p.p)){nx=-nx;ny=-ny}
     for(let t=6;t<Ll-3;t+=12){const x=ax+ux*t+nx*2.4,y=ay+uy*t+ny*2.4;COLS.push([x,y,HT(x,y),yTop])}
@@ -499,6 +511,10 @@ function buildCity(){
   if(near){let yb2=h+ex+hb-.5;for(const [sc,dep] of (isAl?[[.78,9]]:[[.86,21],[.7,10.5]])){const inner=pts.map(v=>new THREE.Vector2(cxp+(v.x-cxp)*sc,-cyp+(v.y+cyp)*sc)),g2=new THREE.ExtrudeGeometry(new THREE.Shape(inner),{depth:dep,bevelEnabled:false});g2.rotateX(-Math.PI/2);g2.translate(0,yb2,0);scene.add(new THREE.Mesh(g2,[roof,isAl?plain:facades.t0]));yb2+=dep}
    if(inPoly(cxp,cyp,p.p)){const m=new THREE.Mesh(new THREE.BoxGeometry(9,4,6),machine);m.position.set(cxp,yb2+2,cyp);scene.add(m)}}
   k++}
+ /* alféizares de piedra, imposta sobre los bajos y cornisa en lo alto, todos en una sola tirada por tipo */
+ {const mk=(arr,h,d,col)=>{if(!arr.length)return;const im=new THREE.InstancedMesh(new THREE.BoxGeometry(1,h,d),L(col),arr.length),m4=new THREE.Matrix4(),q4=new THREE.Quaternion(),v4=new THREE.Vector3(),s4=new THREE.Vector3(),up=new THREE.Vector3(0,1,0);
+   arr.forEach((a,i)=>{q4.setFromAxisAngle(up,a[3]);m4.compose(v4.set(a[0],a[1],a[2]),q4,s4.set(a[4],1,1));im.setMatrixAt(i,m4)});im.receiveShadow=true;scene.add(im)};
+  mk(DET.sill,.45,1.1,'#e7e1d4');mk(DET.band,.9,1.1,'#d8d0c0');mk(DET.corn,1.3,2,'#cfc6b4')}
  {const cm=L('#f1f0ec'),Mx=new THREE.Matrix4(),Qx=new THREE.Quaternion(),Yv=new THREE.Vector3(0,1,0);
   if(COLS.length){const im=new THREE.InstancedMesh(new THREE.BoxGeometry(1.7,1,1.7),cm,COLS.length);COLS.forEach((c,i)=>{const hh=Math.max(1,c[3]-c[2]);Mx.makeScale(1,hh,1);Mx.setPosition(c[0],c[2]+hh/2,c[1]);im.setMatrixAt(i,Mx)});scene.add(im)}
   if(BEAMS.length){const im=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),cm,BEAMS.length);BEAMS.forEach((b,i)=>{Qx.setFromAxisAngle(Yv,-b[4]);Mx.compose(new THREE.Vector3(b[0],b[2],b[1]),Qx,new THREE.Vector3(b[3]+1,1.4,1.4));im.setMatrixAt(i,Mx)});scene.add(im)}}
