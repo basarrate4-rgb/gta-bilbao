@@ -15,14 +15,14 @@ function inPoly(x,y,p){let c=false;for(let i=0,j=p.length-2;i<p.length;j=i,i+=2)
 if(!window.THREE){hintEl.textContent='No se ha podido cargar el motor 3D. Vuelve a abrir la página.'}
 else{
 /* ---------- escena 3D ---------- */
-const R3=new THREE.WebGLRenderer({canvas:cv,antialias:true});R3.setPixelRatio(Math.min(2,devicePixelRatio||1));R3.shadowMap.enabled=true;R3.shadowMap.type=THREE.PCFSoftShadowMap;
+const R3=new THREE.WebGLRenderer({canvas:cv,antialias:true});R3.setPixelRatio(Math.min(2,devicePixelRatio||1));R3.outputColorSpace=THREE.LinearSRGBColorSpace;R3.shadowMap.enabled=true;R3.shadowMap.type=THREE.PCFSoftShadowMap;
 /* amanecer en Bilbao: cielo azul oscuro que se aclara hacia el horizonte */
 const scene=new THREE.Scene();
 {const c=document.createElement('canvas');c.width=2;c.height=256;const q=c.getContext('2d'),gr=q.createLinearGradient(0,0,0,256);gr.addColorStop(0,'#1c2f5e');gr.addColorStop(.55,'#4f6ba3');gr.addColorStop(.85,'#8c97b8');gr.addColorStop(1,'#c7a487');q.fillStyle=gr;q.fillRect(0,0,2,256);scene.background=new THREE.CanvasTexture(c)}
 scene.fog=new THREE.Fog('#6b7fa8',260,1100);
 const cam=new THREE.PerspectiveCamera(62,1,.5,2500);
-scene.add(new THREE.HemisphereLight('#a9bde0','#4d4a52',.68));
-const sun=new THREE.DirectionalLight('#ffd2a6',.62);sun.position.set(900,260,-400);scene.add(sun);
+scene.add(new THREE.HemisphereLight('#a9bde0','#4d4a52',.68*Math.PI));
+const sun=new THREE.DirectionalLight('#ffd2a6',.62*Math.PI);sun.position.set(900,260,-400);scene.add(sun);
 /* sombras del sol de amanecer: un recuadro de sombra que acompaña al jugador */
 const SUNDIR=new THREE.Vector3(900,260,-400).normalize();const PF={n:-120,t:0};sun.castShadow=true;sun.shadow.mapSize.set(1536,1536);{const c=sun.shadow.camera;c.left=c.bottom=-170;c.right=c.top=170;c.near=10;c.far=900}sun.shadow.bias=-.0006;sun.shadow.normalBias=.6;scene.add(sun.target);
 const shadowize=()=>scene.traverse(o=>{if(!o.isMesh)return;const big=o.geometry&&o.geometry.boundingSphere===null&&o.geometry.computeBoundingSphere();const r=o.geometry&&o.geometry.boundingSphere?o.geometry.boundingSphere.radius:0;
@@ -1230,7 +1230,7 @@ function stBuild(){if(ST.built)return;ST.built=true;const G=new THREE.Group();G.
  for(const x of [-80,-30,30,80]){box(7,.5,2,M('#7a5232'),x,Yp+2,64);box(7,.5,2,M('#7a5232'),x,Yp+2,72);for(const z of [64,72])box(.4,2,.4,dark,x,Yp+1,z)}
  ST.info=tTex(512,128,q=>{q.fillStyle='#0b0f14';q.fillRect(0,0,512,128)});
  for(const x of [-50,50]){const b=new THREE.Mesh(new THREE.BoxGeometry(12,3.2,.6),[dark,dark,dark,dark,new THREE.MeshBasicMaterial({map:ST.info}),new THREE.MeshBasicMaterial({map:ST.info})]);b.position.set(x,Yp+13,68);G.add(b)}
- for(const [x,z] of [[0,0],[0,68],[-70,68],[70,68]]){const l=new THREE.PointLight(0xfff4dd,.75,140,1.4);l.position.set(x,(z?Yp:Yh)+16,z);G.add(l)}
+ for(const [x,z] of [[0,0],[0,68],[-70,68],[70,68]]){const l=new THREE.PointLight(0xfff4dd,.75*Math.PI,140,0);l.position.set(x,(z?Yp:Yh)+16,z);G.add(l)}
  /* tren de Cercanías: blanco con franja roja */
  const mkTrain=z=>{const t=new THREE.Group(),body=M('#f2f2ef'),win=M('#1b232b','#0a0e12');for(let c=0;c<3;c++){const x=c*54-54;const b=new THREE.Mesh(new THREE.BoxGeometry(52,13,9.6),body);b.position.set(x,7.5,0);t.add(b);
    for(const s of [-1,1]){const w=new THREE.Mesh(new THREE.BoxGeometry(46,3.6,.2),win);w.position.set(x,9.5,s*4.85);t.add(w);const r=new THREE.Mesh(new THREE.BoxGeometry(52,1.4,.2),red);r.position.set(x,5.2,s*4.86);t.add(r);for(const dx of [-14,14]){const d=new THREE.Mesh(new THREE.BoxGeometry(4.4,9,.25),M('#d8d8d4'));d.position.set(x+dx,6.5,s*4.9);t.add(d)}}}
@@ -1276,6 +1276,7 @@ function render(){const dt=Math.min(.05,CLK.getDelta());if(!ready){R3.render(sce
  /* si el móvil va lento con las sombras, se quitan solas */
  if(sun.castShadow&&!P.inside){PF.n++;if(PF.n>0)PF.t+=dt;if(PF.n===240){if(PF.t/PF.n>1/24){sun.castShadow=false;toast('Sombras desactivadas para ir más fluido')}}}
  {const t=P.car||P,sx2=Math.round(t.x/4)*4,sy2=Math.round(t.y/4)*4;sun.target.position.set(sx2,HT(sx2,sy2),sy2);sun.position.copy(sun.target.position).addScaledVector(SUNDIR,450)}
+ if(window.G3D&&G3D.update)G3D.update(cam,(P.car||P).x,(P.car||P).y,HT,P.inside);
  R3.render(scene,cam)}
 function loop(){if(ready&&!mapOpen)update();if(mapOpen)drawFull();else{render();if(ready&&frame%2===0)drawMini()}requestAnimationFrame(loop)}
 
@@ -1294,10 +1295,10 @@ function setup(data,saved){D=data;WX=D.W;WY=D.H;NX=i=>D.nodes[2*i];NY=i=>D.nodes
   const mkT=k=>{if(!TEXIMG[k])return det;const t=new THREE.Texture(TEXIMG[k]);t.needsUpdate=true;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=R3.capabilities.getMaxAnisotropy();return t};const asT=mkT('asph'),pvT=mkT('pav'),lfT=mkT('leaf');
   gmat.onBeforeCompile=sh=>{sh.uniforms.det={value:det};sh.uniforms.asph={value:asT};sh.uniforms.pav={value:pvT};sh.uniforms.leaf={value:lfT};sh.uniforms.repG={value:new THREE.Vector2(WX/10,WY/10)};sh.uniforms.repA={value:new THREE.Vector2(WX/16,WY/16)};sh.uniforms.repP={value:new THREE.Vector2(WX/6,WY/6)};sh.uniforms.mac={value:mac};sh.uniforms.rep={value:new THREE.Vector2(WX/14,WY/14)};sh.uniforms.rep2={value:new THREE.Vector2(WX/150,WY/150)};
    sh.fragmentShader='uniform sampler2D det;uniform sampler2D mac;uniform sampler2D asph;uniform sampler2D pav;uniform sampler2D leaf;uniform vec2 repG;uniform vec2 rep;uniform vec2 rep2;uniform vec2 repA;uniform vec2 repP;\n'+sh.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
-    {vec3 c0=diffuseColor.rgb;float gr=smoothstep(.03,.12,diffuseColor.g-max(diffuseColor.r,diffuseColor.b));vec3 d=texture2D(det,vUv*rep).rgb*2.;vec3 d2=texture2D(det,vUv*rep*.37).rgb*2.;float m=texture2D(mac,vUv*rep2).r*2.;
-     float lg=dot(texture2D(leaf,vUv*repG).rgb,vec3(.3333))/.519;vec3 grass=diffuseColor.rgb*mix(1.,clamp(lg,.45,1.7),.9)*mix(vec3(1.),mix(d,d2,.5),.25)*mix(1.,m,.55);vec3 pave=diffuseColor.rgb*mix(1.,d.g,.18);diffuseColor.rgb=mix(pave,grass,gr);
+    {vec3 c0=diffuseColor.rgb;float gr=smoothstep(.03,.12,diffuseColor.g-max(diffuseColor.r,diffuseColor.b));vec3 d=texture2D(det,vMapUv*rep).rgb*2.;vec3 d2=texture2D(det,vMapUv*rep*.37).rgb*2.;float m=texture2D(mac,vMapUv*rep2).r*2.;
+     float lg=dot(texture2D(leaf,vMapUv*repG).rgb,vec3(.3333))/.519;vec3 grass=diffuseColor.rgb*mix(1.,clamp(lg,.45,1.7),.9)*mix(vec3(1.),mix(d,d2,.5),.25)*mix(1.,m,.55);vec3 pave=diffuseColor.rgb*mix(1.,d.g,.18);diffuseColor.rgb=mix(pave,grass,gr);
      float mx=max(c0.r,max(c0.g,c0.b)),mn=min(c0.r,min(c0.g,c0.b));float isA=(1.-smoothstep(.04,.1,mx-mn))*(1.-smoothstep(.27,.34,mx));float isB=smoothstep(.12,.22,c0.r-c0.b)*(1.-gr);
-     float la=dot(texture2D(asph,vUv*repA).rgb,vec3(.3333))/.351;float lp=dot(texture2D(pav,vUv*repP).rgb,vec3(.3333))/.29;
+     float la=dot(texture2D(asph,vMapUv*repA).rgb,vec3(.3333))/.351;float lp=dot(texture2D(pav,vMapUv*repP).rgb,vec3(.3333))/.29;
      diffuseColor.rgb*=mix(1.,clamp(la,.4,1.8),isA*.9)*mix(1.,clamp(lp,.3,1.9),isB*.85);}`)}}
  gTex.minFilter=THREE.LinearMipmapLinearFilter;const gm=new THREE.Mesh(tg,gmat);scene.add(gm);
  const og=new THREE.PlaneGeometry(9000,9000,180,180);og.rotateX(-Math.PI/2);og.translate(WX/2,0,WY/2);{const pa=og.attributes.position;for(let i=0;i<pa.count;i++){const x=pa.getX(i),z=pa.getZ(i),inside=x>60&&x<WX-60&&z>60&&z<WY-60;pa.setY(i,inside?-60:HT(x,z)-1)}}og.computeVertexNormals();
@@ -1320,8 +1321,15 @@ function setup(data,saved){D=data;WX=D.W;WY=D.H;NX=i=>D.nodes[2*i];NY=i=>D.nodes
   let nb=0;for(let k=0;k<200&&nb<11&&spots.length;k++){const s=spots[Math.floor(rnd()*spots.length)],x=s[0]+Math.cos(s[2]+1.57)*6,y=s[1]+Math.sin(s[2]+1.57)*6;if(ok(x,y)){mkBike(x,y,s[2],bcol[nb%bcol.length]);nb++}}}
  setWeapon(0);
  let tries=0;while(peds.length<32&&tries++<5000){const x=rnd()*WX,y=rnd()*WY;if(walkable(cellAt(x,y))&&Math.hypot(x-P.x,y-P.y)>20)mkPed(x,y)}
- buildMap();drawStars();try{busStops()}catch(e){console.warn('busStops',e)}try{rotonda()}catch(e){console.warn('rotonda',e)}try{pergola()}catch(e){console.warn('pergola',e)}try{stInit()}catch(e){console.warn('stInit',e)}try{shadowize()}catch(e){console.warn('shadows',e)}ready=true;
+ buildMap();drawStars();try{busStops()}catch(e){console.warn('busStops',e)}try{rotonda()}catch(e){console.warn('rotonda',e)}try{pergola()}catch(e){console.warn('pergola',e)}try{stInit()}catch(e){console.warn('stInit',e)}try{shadowize()}catch(e){console.warn('shadows',e)}try{g3dStart()}catch(e){console.warn('g3d',e)}ready=true;
  if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{buildGround();buildMap()})}
+/* edificios reales de Google: al cargar el primer trozo bajo el jugador se esconde la ciudad dibujada (calles, mapa y colisiones siguen igual) */
+let G3=false,CITY=[];
+function g3dStart(){if(!window.G3D||!G3D.start)return;const keep=new Set([P.mesh,marker,sun.target,...cars.map(c=>c.mesh),...peds.map(p=>p.mesh),...MEDS.map(m=>m.mesh)]);
+ CITY=scene.children.filter(o=>!o.isLight&&!keep.has(o));const rx=WX/2,rz=WY/2,ry=HT(rx,rz);
+ G3D.start({scene,cam,R3,ref:[rx,rz],refY:ry,refEle:ry/(D.S||3.5)+(EL?EL.b:0),
+  onReady:()=>{G3=true;for(const o of CITY)o.visible=false;scene.fog.near=420;scene.fog.far=1800;toast('Edificios reales de Google')},
+  onFail:()=>console.warn('Google 3D: no se pudo cargar')})}
 function start(saved){loop();Promise.all([fetch('data/ametzola.json').then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}),loadModels(),loadTextures()]).then(([d])=>setup(d,saved)).catch(()=>{hintEl.textContent='No se ha podido cargar el mapa. Vuelve a abrir la página.'})}
 window.claude?.hot?.snapshot?.(()=>({x:(P.car||P).x,y:(P.car||P).y,stars}));
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
