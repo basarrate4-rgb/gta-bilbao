@@ -15,3 +15,6 @@ Juego en 3D estilo GTA ambientado en Ametzola (Bilbao), hecho con three.js.
 
 ## Jugar
 Publicado con GitHub Pages (Settings → Pages → rama `main`, carpeta raíz).
+
+## Texturas
+Las texturas fotográficas de `textures/` son CC0 de [Poly Haven](https://polyhaven.com). Para añadir más, se escribe el nombre en `textures/lista.txt` y GitHub Actions las descarga solo.
