@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1d2126">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>GTA Bilbao</title>
+<link rel="manifest" href="manifest.json">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@500;700&family=Jost:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div class="hud">
+  <div>
+    <div class="brand">GTA <b>Bilbao</b></div>
+    <div class="street" id="street">Ametzola</div>
+    <div class="route" id="route" hidden><span class="arr" id="arr"></span><span id="routeTxt"></span></div>
+    <div class="note">Versión 38 · estación de Ametzola como la real · relieve MDT05 © IGN · © colaboradores de OpenStreetMap · modelos KayKit (CC0) y Mixamo</div>
+  </div>
+  <div class="stars" id="stars"></div>
+</div>
+<div class="toast" id="toast" hidden></div>
+<div class="hint" id="hint">Cargando Ametzola en 3D…</div>
+<div class="jb" id="jb" hidden></div><div class="jk" id="jk" hidden></div>
+<button id="act" type="button">ENTRAR</button>
+<button id="bAtk" class="rb" type="button">PUÑO</button>
+<button id="bWpn" type="button" aria-label="Cambiar de arma">Arma: Puños</button>
+<button id="bJump" class="rb" type="button">SALTAR</button>
+<button id="bRun" class="rb" type="button" aria-pressed="false">CORRER</button>
+<canvas id="mm" role="button" tabindex="0" aria-label="Minimapa: pulsa para ver el mapa completo"></canvas>
+<div id="fullmap" hidden><canvas id="fmc"></canvas><div class="fmbar"><span class="fmtitle">Mapa de Ametzola</span><button id="zout" type="button" aria-label="Alejar">−</button><button id="zin" type="button" aria-label="Acercar">+</button><button id="fmclose" type="button">Volver</button></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>

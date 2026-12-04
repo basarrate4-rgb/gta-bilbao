@@ -1,0 +1,41 @@
+/* VOICE occasion: a game
+   IDEA early top-down GTA, set block by block in Ametzola (Bilbao)
+   PICTURE the live 3D street scene, chase camera behind the player
+   COLOUR asphalt #3a3e44, park green #4c8d3a, terracotta roofs, HUD black with yellow #ffd400, police blue/red
+   TYPE Anton + Inter
+   LAYOUT full-screen map; title and street top-left, stars top-right; joystick anywhere, action button bottom-right */
+:root{color-scheme:dark}
+html,body{height:100%;margin:0;background:#1d2126;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.hud{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:calc(env(safe-area-inset-top,0px) + 10px) max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px));pointer-events:none;font-family:Inter,system-ui,sans-serif;color:#fff}
+.brand{font:30px/1 Anton,Impact,sans-serif;text-shadow:0 2px 0 #000}
+.brand b{color:#ffd400;font-weight:400}
+.street{margin-top:6px;font-size:14px;font-weight:700;background:rgba(0,0,0,.65);padding:4px 10px;border-radius:4px;display:inline-block}
+.note{margin-top:4px;font-size:13px;color:#d8d8d8;text-shadow:0 1px 2px #000}
+.route{margin-top:6px;display:flex;align-items:center;gap:9px;font-size:14px;font-weight:700;background:rgba(0,0,0,.65);padding:5px 10px 5px 8px;border-radius:4px;width:max-content;max-width:calc(100vw - 32px)}
+.arr{flex:none;width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:16px solid #ffd400}
+.stars{font-size:26px;letter-spacing:2px;color:#4a4a4a;text-shadow:0 2px 0 #000;white-space:nowrap}
+.stars .on{color:#ffd400}
+.toast{position:fixed;left:50%;top:36%;transform:translateX(-50%);font:clamp(30px,8vw,52px)/1 Anton,Impact,sans-serif;color:#ffd400;text-shadow:0 3px 0 #000,0 0 14px #000;pointer-events:none;white-space:nowrap}
+.hint{position:fixed;left:max(16px,env(safe-area-inset-left,0px));top:calc(env(safe-area-inset-top,0px) + 214px);background:rgba(0,0,0,.75);color:#fff;font:600 14px/1.4 Inter,system-ui,sans-serif;padding:8px 12px;border-radius:6px;text-align:left;width:max-content;max-width:min(62vw,340px);pointer-events:none}
+#mm{inset:auto;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 18px);width:132px;height:132px;border-radius:50%;border:3px solid #111;box-shadow:0 0 0 2px rgba(255,255,255,.75),0 4px 12px rgba(0,0,0,.45);background:#dcd6ca;cursor:pointer;touch-action:manipulation}
+#fullmap{position:fixed;inset:0;background:#dcd6ca;z-index:5}
+#fmc{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+.fmbar{position:absolute;left:0;right:0;top:0;display:flex;gap:8px;align-items:center;padding:calc(env(safe-area-inset-top,0px) + 10px) max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px));background:rgba(0,0,0,.78);color:#fff}
+.fmtitle{flex:1;min-width:0;font:22px/1 Anton,Impact,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fmbar button{min-width:44px;height:44px;border-radius:8px;border:2px solid #ffd400;background:#111;color:#ffd400;font:700 18px/1 Inter,system-ui,sans-serif;padding:0 12px;cursor:pointer}
+.fmbar button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#act{position:fixed;right:max(46px,env(safe-area-inset-right,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 162px);width:72px;height:72px;border-radius:50%;border:3px solid #ffd400;background:rgba(0,0,0,.65);color:#ffd400;font:17px/1 Anton,Impact,sans-serif;touch-action:none;cursor:pointer}
+.rb{position:fixed;width:64px;height:64px;border-radius:50%;border:3px solid #fff;background:rgba(0,0,0,.6);color:#fff;font:14px/1 Anton,Impact,sans-serif;letter-spacing:.02em;touch-action:none;cursor:pointer;user-select:none;-webkit-user-select:none}
+.rb:active,.rb.on{background:#fff;color:#000}
+.rb:focus-visible,#bWpn:focus-visible{outline:3px solid #ffd400;outline-offset:3px}
+#bAtk{right:max(50px,env(safe-area-inset-right,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 246px);border-color:#ff4d4d;color:#ff8080;font-size:15px}
+#bAtk:active{background:#ff4d4d;color:#fff}
+#bJump{right:max(160px,env(safe-area-inset-right,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 18px)}
+#bRun{right:max(160px,env(safe-area-inset-right,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
+#bWpn{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 322px);width:132px;height:36px;border-radius:18px;border:2px solid #ff4d4d;background:rgba(0,0,0,.7);color:#fff;font:700 13px/1 Inter,system-ui,sans-serif;touch-action:manipulation;cursor:pointer}
+body.incar #bJump,body.incar #bAtk,body.incar #bWpn{opacity:.3;pointer-events:none}
+#act:active{background:#ffd400;color:#000}
+.jb{position:fixed;width:110px;height:110px;margin:-55px 0 0 -55px;border-radius:50%;border:3px solid rgba(255,212,0,.8);background:rgba(0,0,0,.3);pointer-events:none}
+.jk{position:fixed;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;background:rgba(255,212,0,.9);pointer-events:none}
+#act:focus-visible{outline:3px solid #fff;outline-offset:3px}
