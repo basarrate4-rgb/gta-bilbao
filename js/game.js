@@ -15,14 +15,18 @@ function inPoly(x,y,p){let c=false;for(let i=0,j=p.length-2;i<p.length;j=i,i+=2)
 if(!window.THREE){hintEl.textContent='No se ha podido cargar el motor 3D. Vuelve a abrir la página.'}
 else{
 /* ---------- escena 3D ---------- */
-const R3=new THREE.WebGLRenderer({canvas:cv,antialias:true});R3.setPixelRatio(Math.min(2,devicePixelRatio||1));
+const R3=new THREE.WebGLRenderer({canvas:cv,antialias:true});R3.setPixelRatio(Math.min(2,devicePixelRatio||1));R3.shadowMap.enabled=true;R3.shadowMap.type=THREE.PCFSoftShadowMap;
 /* amanecer en Bilbao: cielo azul oscuro que se aclara hacia el horizonte */
 const scene=new THREE.Scene();
 {const c=document.createElement('canvas');c.width=2;c.height=256;const q=c.getContext('2d'),gr=q.createLinearGradient(0,0,0,256);gr.addColorStop(0,'#1c2f5e');gr.addColorStop(.55,'#4f6ba3');gr.addColorStop(.85,'#8c97b8');gr.addColorStop(1,'#c7a487');q.fillStyle=gr;q.fillRect(0,0,2,256);scene.background=new THREE.CanvasTexture(c)}
 scene.fog=new THREE.Fog('#6b7fa8',260,1100);
 const cam=new THREE.PerspectiveCamera(62,1,.5,2500);
-scene.add(new THREE.HemisphereLight('#a9bde0','#4d4a52',.8));
-const sun=new THREE.DirectionalLight('#ffd2a6',.42);sun.position.set(900,260,-400);scene.add(sun);
+scene.add(new THREE.HemisphereLight('#a9bde0','#4d4a52',.68));
+const sun=new THREE.DirectionalLight('#ffd2a6',.62);sun.position.set(900,260,-400);scene.add(sun);
+/* sombras del sol de amanecer: un recuadro de sombra que acompaña al jugador */
+const SUNDIR=new THREE.Vector3(900,260,-400).normalize();const PF={n:-120,t:0};sun.castShadow=true;sun.shadow.mapSize.set(1536,1536);{const c=sun.shadow.camera;c.left=c.bottom=-170;c.right=c.top=170;c.near=10;c.far=900}sun.shadow.bias=-.0006;sun.shadow.normalBias=.6;scene.add(sun.target);
+const shadowize=()=>scene.traverse(o=>{if(!o.isMesh)return;const big=o.geometry&&o.geometry.boundingSphere===null&&o.geometry.computeBoundingSphere();const r=o.geometry&&o.geometry.boundingSphere?o.geometry.boundingSphere.radius:0;
+ if(o.isInstancedMesh){o.receiveShadow=true;o.castShadow=o.count<400&&r<12;return}o.receiveShadow=true;o.castShadow=r<1200&&!(o.material&&o.material.transparent)});
 function resize(){const mmEl=document.getElementById('mm');if(mmEl){mmEl.width=mmEl.height=Math.round(132*Math.min(2,devicePixelRatio||1))}const W=innerWidth,H=innerHeight;R3.setSize(W,H,false);cam.aspect=W/H;cam.updateProjectionMatrix()}
 resize();addEventListener('resize',resize);
 const L=c=>new THREE.MeshLambertMaterial({color:c});
@@ -96,7 +100,7 @@ function buildMask(){MW=Math.ceil(WX/MC);MH=Math.ceil(WY/MC);const m=document.cr
 let TREES=null,ALB=null,NB=null;
 /* texturas fotográficas CC0 (Poly Haven), en textures/ */
 const TEXIMG={};
-const loadTextures=()=>Promise.all(Object.entries({asph:'asphalt_02',pav:'brick_pavement_02',cob:'cobblestone_floor_01',brick:'red_brick_03',plas:'plaster_grey_04'}).map(([k,f])=>new Promise(r=>{const i=new Image();i.onload=()=>{TEXIMG[k]=i;r()};i.onerror=()=>r();i.src='textures/'+f+'.jpg'})));
+const loadTextures=()=>Promise.all(Object.entries({asph:'asphalt_02',leaf:'leafy_grass',pav:'brick_pavement_02',cob:'cobblestone_floor_01',brick:'red_brick_03',plas:'plaster_grey_04'}).map(([k,f])=>new Promise(r=>{const i=new Image();i.onload=()=>{TEXIMG[k]=i;r()};i.onerror=()=>r();i.src='textures/'+f+'.jpg'})));
 const photoPat=(q,k,sc)=>{const i=TEXIMG[k];if(!i)return null;const p=q.createPattern(i,'repeat');if(p.setTransform&&window.DOMMatrix)p.setTransform(new DOMMatrix().scale(sc));return p};
 const GZ=[1220,410],inGZ=(x,y)=>Math.hypot(x-GZ[0],y-GZ[1])<420;
 /* plaza de Calixto Díez: triángulo entre Gordóniz, Labayru y el tramo peatonal de Calixto Díez, con jardineras curvas elevadas */
@@ -1210,6 +1214,9 @@ function render(){const dt=Math.min(.05,CLK.getDelta());if(!ready){R3.render(sce
  cam.lookAt(t.x+Math.cos(yaw)*14,(HT(t.x,t.y)+HT(t.x+Math.cos(yaw)*30,t.y+Math.sin(yaw)*30))/2+(P.car?4:5),t.y+Math.sin(yaw)*14);
  if(P.inside)stCam();
  if(ROUTE[ri]){arrEl.style.transform='rotate('+ad(Math.atan2(ROUTE[ri].y-t.y,ROUTE[ri].x-t.x),yaw)+'rad)';if(marker)marker.rotation.y+=.01}
+ /* si el móvil va lento con las sombras, se quitan solas */
+ if(sun.castShadow&&!P.inside){PF.n++;if(PF.n>0)PF.t+=dt;if(PF.n===240){if(PF.t/PF.n>1/24){sun.castShadow=false;toast('Sombras desactivadas para ir más fluido')}}}
+ {const t=P.car||P,sx2=Math.round(t.x/4)*4,sy2=Math.round(t.y/4)*4;sun.target.position.set(sx2,HT(sx2,sy2),sy2);sun.position.copy(sun.target.position).addScaledVector(SUNDIR,450)}
  R3.render(scene,cam)}
 function loop(){if(ready&&!mapOpen)update();if(mapOpen)drawFull();else{render();if(ready&&frame%2===0)drawMini()}requestAnimationFrame(loop)}
 
@@ -1225,11 +1232,11 @@ function setup(data,saved){D=data;WX=D.W;WY=D.H;NX=i=>D.nodes[2*i];NY=i=>D.nodes
   const mc=document.createElement('canvas');mc.width=mc.height=128;const mq=mc.getContext('2d');mq.fillStyle='#808080';mq.fillRect(0,0,128,128);for(let i=0;i<220;i++){const v=95+Math.random()*70|0;mq.fillStyle=`rgba(${v},${v},${v},.45)`;mq.beginPath();mq.arc(Math.random()*128,Math.random()*128,4+Math.random()*14,0,7);mq.fill()}
   const det=new THREE.CanvasTexture(dc),mac=new THREE.CanvasTexture(mc);for(const t of [det,mac]){t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=R3.capabilities.getMaxAnisotropy()}
   /* asfalto y adoquín fotográficos (Poly Haven, CC0) mezclados según el color pintado en el plano */
-  const mkT=k=>{if(!TEXIMG[k])return det;const t=new THREE.Texture(TEXIMG[k]);t.needsUpdate=true;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=R3.capabilities.getMaxAnisotropy();return t};const asT=mkT('asph'),pvT=mkT('pav');
-  gmat.onBeforeCompile=sh=>{sh.uniforms.det={value:det};sh.uniforms.asph={value:asT};sh.uniforms.pav={value:pvT};sh.uniforms.repA={value:new THREE.Vector2(WX/16,WY/16)};sh.uniforms.repP={value:new THREE.Vector2(WX/6,WY/6)};sh.uniforms.mac={value:mac};sh.uniforms.rep={value:new THREE.Vector2(WX/14,WY/14)};sh.uniforms.rep2={value:new THREE.Vector2(WX/150,WY/150)};
-   sh.fragmentShader='uniform sampler2D det;uniform sampler2D mac;uniform sampler2D asph;uniform sampler2D pav;uniform vec2 rep;uniform vec2 rep2;uniform vec2 repA;uniform vec2 repP;\n'+sh.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+  const mkT=k=>{if(!TEXIMG[k])return det;const t=new THREE.Texture(TEXIMG[k]);t.needsUpdate=true;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=R3.capabilities.getMaxAnisotropy();return t};const asT=mkT('asph'),pvT=mkT('pav'),lfT=mkT('leaf');
+  gmat.onBeforeCompile=sh=>{sh.uniforms.det={value:det};sh.uniforms.asph={value:asT};sh.uniforms.pav={value:pvT};sh.uniforms.leaf={value:lfT};sh.uniforms.repG={value:new THREE.Vector2(WX/10,WY/10)};sh.uniforms.repA={value:new THREE.Vector2(WX/16,WY/16)};sh.uniforms.repP={value:new THREE.Vector2(WX/6,WY/6)};sh.uniforms.mac={value:mac};sh.uniforms.rep={value:new THREE.Vector2(WX/14,WY/14)};sh.uniforms.rep2={value:new THREE.Vector2(WX/150,WY/150)};
+   sh.fragmentShader='uniform sampler2D det;uniform sampler2D mac;uniform sampler2D asph;uniform sampler2D pav;uniform sampler2D leaf;uniform vec2 repG;uniform vec2 rep;uniform vec2 rep2;uniform vec2 repA;uniform vec2 repP;\n'+sh.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
     {vec3 c0=diffuseColor.rgb;float gr=smoothstep(.03,.12,diffuseColor.g-max(diffuseColor.r,diffuseColor.b));vec3 d=texture2D(det,vUv*rep).rgb*2.;vec3 d2=texture2D(det,vUv*rep*.37).rgb*2.;float m=texture2D(mac,vUv*rep2).r*2.;
-     vec3 grass=diffuseColor.rgb*mix(d,d2,.35)*mix(1.,m,.7);vec3 pave=diffuseColor.rgb*mix(1.,d.g,.18);diffuseColor.rgb=mix(pave,grass,gr);
+     float lg=dot(texture2D(leaf,vUv*repG).rgb,vec3(.3333))/.519;vec3 grass=diffuseColor.rgb*mix(1.,clamp(lg,.45,1.7),.9)*mix(vec3(1.),mix(d,d2,.5),.25)*mix(1.,m,.55);vec3 pave=diffuseColor.rgb*mix(1.,d.g,.18);diffuseColor.rgb=mix(pave,grass,gr);
      float mx=max(c0.r,max(c0.g,c0.b)),mn=min(c0.r,min(c0.g,c0.b));float isA=(1.-smoothstep(.04,.1,mx-mn))*(1.-smoothstep(.27,.34,mx));float isB=smoothstep(.12,.22,c0.r-c0.b)*(1.-gr);
      float la=dot(texture2D(asph,vUv*repA).rgb,vec3(.3333))/.351;float lp=dot(texture2D(pav,vUv*repP).rgb,vec3(.3333))/.29;
      diffuseColor.rgb*=mix(1.,clamp(la,.4,1.8),isA*.9)*mix(1.,clamp(lp,.3,1.9),isB*.85);}`)}}
@@ -1254,7 +1261,7 @@ function setup(data,saved){D=data;WX=D.W;WY=D.H;NX=i=>D.nodes[2*i];NY=i=>D.nodes
   let nb=0;for(let k=0;k<200&&nb<11&&spots.length;k++){const s=spots[Math.floor(rnd()*spots.length)],x=s[0]+Math.cos(s[2]+1.57)*6,y=s[1]+Math.sin(s[2]+1.57)*6;if(ok(x,y)){mkBike(x,y,s[2],bcol[nb%bcol.length]);nb++}}}
  setWeapon(0);
  let tries=0;while(peds.length<32&&tries++<5000){const x=rnd()*WX,y=rnd()*WY;if(walkable(cellAt(x,y))&&Math.hypot(x-P.x,y-P.y)>20)mkPed(x,y)}
- buildMap();drawStars();try{busStops()}catch(e){console.warn('busStops',e)}try{rotonda()}catch(e){console.warn('rotonda',e)}try{pergola()}catch(e){console.warn('pergola',e)}try{stInit()}catch(e){console.warn('stInit',e)}ready=true;
+ buildMap();drawStars();try{busStops()}catch(e){console.warn('busStops',e)}try{rotonda()}catch(e){console.warn('rotonda',e)}try{pergola()}catch(e){console.warn('pergola',e)}try{stInit()}catch(e){console.warn('stInit',e)}try{shadowize()}catch(e){console.warn('shadows',e)}ready=true;
  if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{buildGround();buildMap()})}
 function start(saved){loop();Promise.all([fetch('data/ametzola.json').then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}),loadModels(),loadTextures()]).then(([d])=>setup(d,saved)).catch(()=>{hintEl.textContent='No se ha podido cargar el mapa. Vuelve a abrir la página.'})}
 window.claude?.hot?.snapshot?.(()=>({x:(P.car||P).x,y:(P.car||P).y,stars}));
