@@ -1,0 +1,31 @@
+name: Descargar texturas CC0
+on:
+  push:
+    paths: ['textures/lista.txt', '.github/workflows/texturas.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  texturas:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Descargar de Poly Haven (1k, color y normal)
+        run: |
+          sudo apt-get install -y -qq imagemagick >/dev/null
+          grep -v '^#' textures/lista.txt | while read id; do
+            [ -z "$id" ] && continue
+            [ -f "textures/$id.jpg" ] && continue
+            json=$(curl -sf "https://api.polyhaven.com/files/$id") || { echo "no existe $id"; continue; }
+            url=$(echo "$json" | jq -r '.Diffuse["1k"].jpg.url // empty')
+            nrm=$(echo "$json" | jq -r '.nor_gl["1k"].jpg.url // empty')
+            [ -n "$url" ] && curl -sfL "$url" -o "/tmp/$id.jpg" && convert "/tmp/$id.jpg" -resize 512x512 -quality 82 "textures/$id.jpg"
+            [ -n "$nrm" ] && curl -sfL "$nrm" -o "/tmp/${id}_n.jpg" && convert "/tmp/${id}_n.jpg" -resize 512x512 -quality 82 "textures/${id}_normal.jpg"
+            echo "ok $id"
+          done
+      - name: Guardar en el repositorio
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add textures
+          git diff --cached --quiet || (git commit -m "Texturas CC0 de Poly Haven" && git push)

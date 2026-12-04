@@ -1,0 +1,8 @@
+# Texturas CC0 de Poly Haven (https://polyhaven.com) que se descargan solas con GitHub Actions
+brick_pavement_02
+checkered_pavement_tiles
+cobblestone_floor_01
+asphalt_02
+red_brick_03
+grass_path_2
+plaster_grey_04
