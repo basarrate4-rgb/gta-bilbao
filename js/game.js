@@ -496,12 +496,15 @@ function buildCity(){
   const i0=Math.floor(x0/c),i1=Math.floor(x1/c),j0=Math.floor(y0/c),j1=Math.floor(y1/c),nw=i1-i0+1,nh=j1-j0+1;if(nw*nh>40000)return null;const Z=new Float32Array(nw*nh).fill(NaN),zs=[];let nb=0,nn=0;
   for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const x=(i+.5)*c,y=(j+.5)*c;if(!inPoly(x,y,pp)||i<0||j<0||i>=LID.GX||j>=LID.GY)continue;const k=j*LID.GX+i,z=HT(x,y)+LID.a[k]*(D.S||3.5);Z[(j-j0)*nw+(i-i0)]=z;zs.push(z);nn++;nb+=LID.b[k]}
   if(nn<6||nb<nn*.4)return null;const so=zs.slice().sort((a,b)=>a-b),T=so[Math.floor(so.length*.12)],med=so[Math.floor(so.length*.5)],top=Math.min(so[Math.floor(so.length*.97)],T+32);
-  return {T,med,top,Z,i0,j0,nw,nh}};
- const roofMesh=(R)=>{const {Z,i0,j0,nw,nh,T,top}=R,c=LID.cell,P=[],U=[],I=[],idx=new Int32Array((nw+1)*(nh+1)).fill(-1);
-  const cz=(i,j)=>{if(i<0||j<0||i>=nw||j>=nh)return NaN;const v=Z[j*nw+i];return isNaN(v)?NaN:Math.max(T,Math.min(top,v))};
-  const vtx=(i,j)=>{const q=j*(nw+1)+i;if(idx[q]>=0)return idx[q];let s=0,n=0;for(const [a,b] of [[i-1,j-1],[i,j-1],[i-1,j],[i,j]]){const v=cz(a,b);if(!isNaN(v)){s+=v;n++}}const x=(i0+i)*c,y=(j0+j)*c;P.push(x,(n?s/n:T)+.15,y);U.push(x,-y);return idx[q]=P.length/3-1};
-  for(let j=0;j<nh;j++)for(let i=0;i<nw;i++){if(isNaN(Z[j*nw+i]))continue;const a=vtx(i,j),b=vtx(i+1,j),d=vtx(i,j+1),e=vtx(i+1,j+1);I.push(a,d,b,b,d,e)}
-  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.setIndex(I);g.computeVertexNormals();return g};
+  const p90=so[Math.floor(so.length*.9)],ridge=Math.min(22,p90-T),pitched=ridge>5&&med-T>2;return {T,med,top,ridge,pitched,Z,i0,j0,nw,nh}};
+ /* tejado a cuatro aguas: altura = alero + distancia a la fachada de calle × pendiente (30°), hasta la cumbrera medida */
+ const roofMesh=(R,pp,skip)=>{const E=[];for(let i=0;i<pp.length-2;i+=2){const e=edgeOut(pp,i);if(e.l<1||(skip&&skip(e)))continue;E.push([pp[i],pp[i+1],pp[i+2],pp[i+3]])}if(!E.length)return null;
+  const c=LID.cell/2,{T}=R,RH=R.ridge;let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(let i=0;i<pp.length;i+=2){x0=Math.min(x0,pp[i]);x1=Math.max(x1,pp[i]);y0=Math.min(y0,pp[i+1]);y1=Math.max(y1,pp[i+1])}
+  const dE=(x,y)=>{let m=1e9;for(const [ax,ay,bx,by] of E){const dx=bx-ax,dy=by-ay,t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy))),d=Math.hypot(x-ax-dx*t,y-ay-dy*t);if(d<m)m=d}return m};
+  const nw=Math.ceil((x1-x0)/c),nh=Math.ceil((y1-y0)/c);if(nw*nh>60000)return null;const P=[],U=[],I=[],idx=new Int32Array((nw+1)*(nh+1)).fill(-1);
+  const vtx=(i,j)=>{const q=j*(nw+1)+i;if(idx[q]>=0)return idx[q];const x=x0+i*c,y=y0+j*c,z=T+.2+Math.min(RH,(inPoly(x,y,pp)?dE(x,y):0)*.58);P.push(x,z,y);U.push(x,-y);return idx[q]=P.length/3-1};
+  for(let j=0;j<nh;j++)for(let i=0;i<nw;i++){if(!inPoly(x0+(i+.5)*c,y0+(j+.5)*c,pp))continue;const a=vtx(i,j),b=vtx(i+1,j),d=vtx(i,j+1),e=vtx(i+1,j+1);I.push(a,d,b,b,d,e)}
+  if(!I.length)return null;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.setIndex(I);g.computeVertexNormals();return g};
  let pc=[WX/2,WY/2],pa=0;for(const p of D.polys)if(p.k==='g'){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(let i=0;i<p.p.length;i+=2){x0=Math.min(x0,p.p[i]);x1=Math.max(x1,p.p[i]);y0=Math.min(y0,p.p[i+1]);y1=Math.max(y1,p.p[i+1])}if(x0>=0&&y0>=0&&x1<=WX&&y1<=WY&&(x1-x0)*(y1-y0)>pa){pa=(x1-x0)*(y1-y0);pc=[(x0+x1)/2,(y0+y1)/2]}}
  station();extras();
  /* fachadas de los edificios corrientes: paredes con coordenadas de textura exactas (vanos de 12 m de juego, plantas de 10,5),
@@ -573,7 +576,7 @@ function buildCity(){
      const gl=Math.min(HT(e.ax+e.nx*3,e.ay+e.ny*3),HT(e.ax+e.ux*e.l+e.nx*3,e.ay+e.uy*e.l+e.ny*3))-.5,y0=Math.max(hb-.5,oh),y1=own,bx=e.ax+e.ux*e.l,by=e.ay+e.uy*e.l;
      P.push(e.ax,y0,e.ay, bx,y0,by, bx,y1,by, e.ax,y0,e.ay, bx,y1,by, e.ax,y1,e.ay);for(let q=0;q<6;q++)N.push(e.nx,0,e.ny);U.push(0,0,e.l/40,0,e.l/40,(y1-y0)/40,0,0,e.l/40,(y1-y0)/40,0,(y1-y0)/40)}
     if(P.length){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));mbPush(MEDI,g,cxp,cyp)}}}else scene.add(new THREE.Mesh(g0,[roof,baseM]));
-  const g1=new THREE.ExtrudeGeometry(shp,{depth:h-H0,bevelEnabled:false});g1.rotateX(-Math.PI/2);g1.translate(0,H0+ex+hb-.5,0);if(classic){if(p.lr&&p.lr.top-p.lr.T>3)mbPush(ORTO,roofMesh(p.lr),cxp,cyp);if(h-H0>2){mbPush(ORTO,caps(g1),cxp,cyp);mbPush(facades[style],wallGeo(p.p,hb-.5+ex+h,H0,'fac',nbAt),cxp,cyp)}}else scene.add(new THREE.Mesh(g1,[roof,facades[style]]));if(isAl)ALB={hb,ex,h};if(sp)(sp.kind==='w'||sp.kind==='t'?g22Extra:sp.kind==='c11'||sp.kind==='curv'?casExtra:g47Extra)(sp,p.p,hb,ex,h,H0);
+  const g1=new THREE.ExtrudeGeometry(shp,{depth:h-H0,bevelEnabled:false});g1.rotateX(-Math.PI/2);g1.translate(0,H0+ex+hb-.5,0);if(classic){if(p.lr&&p.lr.pitched){const rg=roofMesh(p.lr,p.p,nbAt);if(rg)mbPush(ORTO,rg,cxp,cyp)}if(h-H0>2){mbPush(ORTO,caps(g1),cxp,cyp);mbPush(facades[style],wallGeo(p.p,hb-.5+ex+h,H0,'fac',nbAt),cxp,cyp)}}else scene.add(new THREE.Mesh(g1,[roof,facades[style]]));if(isAl)ALB={hb,ex,h};if(sp)(sp.kind==='w'||sp.kind==='t'?g22Extra:sp.kind==='c11'||sp.kind==='curv'?casExtra:g47Extra)(sp,p.p,hb,ex,h,H0);
   if(near&&!isAl){const yTop=hb-.5+H0+ex,yRoof=hb-.5+ex+h,pgeo=boxUV(22,Math.max(4,yRoof-yTop-3),2.6),pm=[];
    for(let i=0;i<p.p.length-2;i+=2){const ax=p.p[i],ay=p.p[i+1],dx=p.p[i+2]-ax,dy=p.p[i+3]-ay,Ll=Math.hypot(dx,dy);if(Ll<14)continue;const ux=dx/Ll,uy=dy/Ll,ang=Math.atan2(uy,ux);let nx=-uy,ny=ux;if(inPoly(ax+dx/2+nx*2,ay+dy/2+ny*2,p.p)){nx=-nx;ny=-ny}
     for(let t=6;t<Ll-3;t+=12){const x=ax+ux*t+nx*2.4,y=ay+uy*t+ny*2.4;COLS.push([x,y,HT(x,y),yTop])}
