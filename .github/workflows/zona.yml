@@ -6,11 +6,12 @@ on:
 permissions:
   contents: write
 env:
-  ZONA: indautxu
-  LA0: '43.2655'
-  LO0: '-2.9455'
-  LA1: '43.2572'
+  ZONA: bilbao
+  LA0: '43.265590'
+  LO0: '-2.9463081'
+  LA1: '43.252325'
   LO1: '-2.9320'
+  MARCO: '43.257836 283797 386890'
 jobs:
   zona:
     runs-on: ubuntu-latest
@@ -60,7 +61,7 @@ jobs:
           cat /tmp/z/sel.txt | xargs -P 6 -I{} sh -c 'curl -sfL --speed-limit 20000 --speed-time 60 -m 900 "'"$F"'/{}" -o /tmp/z/laz/$(basename {}) && echo "ok {}" || echo "falla {}"'
           ls -la /tmp/z/laz
       - name: Generar el barrio
-        run: python3 tools/zona.py "$ZONA" "$LA0" "$LO0" "$LA1" "$LO1"
+        run: python3 tools/zona.py "$ZONA" "$LA0" "$LO0" "$LA1" "$LO1" $MARCO
       - name: Guardar
         run: |
           git config user.name "github-actions[bot]"

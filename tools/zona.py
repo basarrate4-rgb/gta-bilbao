@@ -16,10 +16,14 @@ Z = sys.argv[1]; LA0, LO0, LA1, LO1 = map(float, sys.argv[2:6])
 S = 3.5
 KY = S * 110540.0
 KX = S * 111320.0 * math.cos(math.radians((LA0 + LA1) / 2))
+LAR = LA0
+if len(sys.argv) > 6:  # marco común (el de Ametzola): latitud de referencia y escalas
+    LAR, KX, KY = map(float, sys.argv[6:9])
 W = int((LO1 - LO0) * KX); H = int((LA0 - LA1) * KY)
 X = lambda lon: round((lon - LO0) * KX, 1)
-Y = lambda lat: round((LA0 - lat) * KY, 1)
-print('mapa', W, H)
+Y = lambda lat: round((LAR - lat) * KY, 1)
+X0, Y0 = 0.0, round((LAR - LA0) * KY, 1)
+print('mapa', W, H, 'origen', X0, Y0)
 
 # ---------------- OpenStreetMap ----------------
 G = json.load(open('/tmp/z/osm.geojson'))
@@ -84,9 +88,9 @@ print('calles', len(roads), 'caminos', len(paths), 'polígonos', len(polys), 'po
 import laspy
 from pyproj import Transformer
 GX, GY = int(W / S) + 1, int(H / S) + 1
-xs = (np.arange(GX) + .5) * S; ys = (np.arange(GY) + .5) * S
+xs = X0 + (np.arange(GX) + .5) * S; ys = Y0 + (np.arange(GY) + .5) * S
 XX, YY = np.meshgrid(xs, ys)
-E_, N_ = Transformer.from_crs(4258, 25830, always_xy=True).transform(LO0 + XX / KX, LA0 - YY / KY)
+E_, N_ = Transformer.from_crs(4258, 25830, always_xy=True).transform(LO0 + XX / KX, LAR - YY / KY)
 e0, n0 = E_.min() - 2, N_.min() - 2; R = .5
 nx, ny = int((E_.max() + 2 - e0) / R) + 1, int((N_.max() + 2 - n0) / R) + 1
 dsm = np.full((ny, nx), -1e9, np.float32); dtm = np.full((ny, nx), 1e9, np.float32); bld = np.zeros((ny, nx), np.uint8)
@@ -108,8 +112,8 @@ Image.fromarray(np.dstack([(cm >> 8).astype(np.uint8), (cm & 255).astype(np.uint
 json.dump({'GX': GX, 'GY': GY, 'cell': S, 'src': 'LiDAR 2017, Eusko Jaurlaritza / Gobierno Vasco (geoEuskadi)'}, open(f'data/{Z}_lidar.json', 'w'))
 # rejilla de cotas del terreno (decímetros), unos 14 m de paso como en Ametzola
 EX, EY = int(W / 50) + 1, int(H / 50) + 1
-ex_ = np.linspace(0, W, EX); ey_ = np.linspace(0, H, EY); EXX, EYY = np.meshgrid(ex_, ey_)
-Ee, Ne = Transformer.from_crs(4258, 25830, always_xy=True).transform(LO0 + EXX / KX, LA0 - EYY / KY)
+ex_ = np.linspace(X0, X0 + W, EX); ey_ = np.linspace(Y0, Y0 + H, EY); EXX, EYY = np.meshgrid(ex_, ey_)
+Ee, Ne = Transformer.from_crs(4258, 25830, always_xy=True).transform(LO0 + EXX / KX, LAR - EYY / KY)
 ei = np.clip(((Ee - e0) / R).astype(int), 0, nx - 1); ej = np.clip(((Ne - n0) / R).astype(int), 0, ny - 1)
 ele = [int(round(float(q) * 10)) for q in dtm[ej, ei].ravel()]
 
@@ -124,7 +128,7 @@ for bb in s.split('<bu-core2d:Building ')[1:]:
         vv = list(map(float, pl.split())); pp = []
         for k in range(0, len(vv), 2): pp += [X(vv[k + 1]), Y(vv[k])]
         xs_ = pp[0::2]; ys_ = pp[1::2]
-        if max(xs_) < 0 or min(xs_) > W or max(ys_) < 0 or min(ys_) > H: continue
+        if max(xs_) < X0 or min(xs_) > X0 + W or max(ys_) < Y0 or min(ys_) > Y0 + H: continue
         cat.append({'f': fl, 'u': u, 'y': y0, 'p': pp})
 json.dump({'src': 'Catastro de Bizkaia, Diputación Foral de Bizkaia (INSPIRE Edificios, CC BY 4.0)', 'b': cat}, open(f'data/{Z}_catastro.json', 'w'), separators=(',', ':'))
 print('catastro', len(cat))
@@ -136,13 +140,13 @@ for fn in glob.glob('/tmp/z/orto_*_*.jpg'):
 tw, th = tiles[(0, 0)].size
 full = Image.new('RGB', (tw * 2, th * 2))
 for (i, j), im in tiles.items(): full.paste(im, (i * tw, (1 - j) * th))
-full.save(f'textures/{Z}_orto.jpg', quality=80)
+full.thumbnail((4096, 4096), Image.LANCZOS); full.save(f'textures/{Z}_orto.jpg', quality=82)
 o = np.asarray(full).astype(float); OH, OW = o.shape[:2]
 
 # ---------------- Árboles (LiDAR + verde en la ortofoto) ----------------
 mask = Image.new('L', (GX, GY), 0); d = ImageDraw.Draw(mask)
 for pp in [q['p'] for q in polys if q['k'] == 'b'] + [c['p'] for c in cat]:
-    d.polygon([(pp[k] / S, pp[k + 1] / S) for k in range(0, len(pp), 2)], fill=255)
+    d.polygon([((pp[k] - X0) / S, (pp[k + 1] - Y0) / S) for k in range(0, len(pp), 2)], fill=255)
 hgrid = cm.astype(float) / 100
 bm = ndimage.binary_dilation(np.array(mask) > 0, iterations=2) | ndimage.binary_dilation(b > 0, iterations=1)
 veg = (hgrid > 3) & (hgrid < 35) & ~bm
@@ -150,13 +154,20 @@ hs = ndimage.gaussian_filter(np.where(veg, hgrid, 0), 1.0)
 pk = veg & (hs == ndimage.maximum_filter(hs, size=7)) & (hs > 3)
 T = []
 for yy, xx in zip(*np.nonzero(pk)):
-    x = (xx + .5) * S; y = (yy + .5) * S; Xo, Yo = int(x / W * OW), int(y / H * OH)
+    x = X0 + (xx + .5) * S; y = Y0 + (yy + .5) * S; Xo, Yo = min(OW - 1, int((x - X0) / W * OW)), min(OH - 1, int((y - Y0) / H * OH))
     r_, g_, b_ = o[max(0, Yo - 3):Yo + 4, max(0, Xo - 3):Xo + 4].reshape(-1, 3).mean(0)
     if g_ >= r_ * .97 and g_ >= b_ * .95: T.append([round(x, 1), round(y, 1), round(float(hgrid[yy, xx]), 1)])
 json.dump({'src': 'LiDAR 2017, Gobierno Vasco', 't': T}, open(f'data/{Z}_arboles.json', 'w'), separators=(',', ':'))
 print('árboles', len(T))
 
-json.dump({'W': W, 'H': H, 'S': S, 'geo': {'lat0': LA0, 'lon0': LO0, 'kx': KX, 'ky': KY}, 'nodes': nodes, 'roads': roads, 'paths': paths, 'polys': polys,
-           'tram': tram, 'sky': [], 'pois': pois, 'ele': {'GX': EX, 'GY': EY, 'u': .1, 'src': 'LiDAR 2017 Gobierno Vasco', 'v': ele}},
+sky = []
+try:  # elementos que solo tenía el mapa antiguo de Ametzola (mismo marco): estación, lucernarios y puntos de interés
+    A = json.load(open('data/ametzola.json'))
+    if abs(LAR - 43.257836) < 1e-6:
+        polys += [q for q in A['polys'] if q['k'] == 'st']; sky = A['sky']
+        have = {q['n'] for q in pois}; pois += [q for q in A['pois'] if q['n'] not in have]
+except Exception as e: print('sin Ametzola antiguo', e)
+json.dump({'W': W, 'H': H, 'S': S, 'X0': X0, 'Y0': Y0, 'geo': {'lat0': LAR, 'lon0': LO0, 'kx': KX, 'ky': KY}, 'nodes': nodes, 'roads': roads, 'paths': paths, 'polys': polys,
+           'tram': tram, 'sky': sky, 'pois': pois, 'ele': {'GX': EX, 'GY': EY, 'u': .1, 'src': 'LiDAR 2017 Gobierno Vasco', 'v': ele}},
           open(f'data/{Z}.json', 'w'), separators=(',', ':'))
 print('ok', Z)
