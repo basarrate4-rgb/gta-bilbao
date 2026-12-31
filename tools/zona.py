@@ -95,7 +95,9 @@ e0, n0 = E_.min() - 2, N_.min() - 2; R = .5
 nx, ny = int((E_.max() + 2 - e0) / R) + 1, int((N_.max() + 2 - n0) / R) + 1
 dsm = np.full((ny, nx), -1e9, np.float32); dtm = np.full((ny, nx), 1e9, np.float32); bld = np.zeros((ny, nx), np.uint8)
 for fn in sorted(glob.glob('/tmp/z/laz/*.laz')):
-    L = laspy.read(fn); x = np.asarray(L.x); y = np.asarray(L.y); z = np.asarray(L.z, np.float32); c = np.asarray(L.classification)
+    try: L = laspy.read(fn)
+    except Exception as e: print('LAZ dañado', fn, e); continue
+    x = np.asarray(L.x); y = np.asarray(L.y); z = np.asarray(L.z, np.float32); c = np.asarray(L.classification)
     i = ((x - e0) / R).astype(int); j = ((y - n0) / R).astype(int); m = (i >= 0) & (i < nx) & (j >= 0) & (j < ny) & (c != 7) & (c < 18)
     if not m.any(): continue
     print(fn, int(m.sum()))

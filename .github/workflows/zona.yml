@@ -42,6 +42,12 @@ jobs:
             a=$(python3 -c "print($LA1+($LA0-$LA1)*$j/4, $LO0+($LO1-$LO0)*$i/4, $LA1+($LA0-$LA1)*($j+1)/4, $LO0+($LO1-$LO0)*($i+1)/4, sep=',')")
             curl -sfL -m 180 "$W&BBOX=$a&WIDTH=2048&HEIGHT=$HH" -o "/tmp/z/orto_${i}_${j}.jpg" && echo "orto $i $j"
           done; done
+      - name: Recuperar LiDAR ya descargado
+        uses: actions/cache/restore@v4
+        with:
+          path: /tmp/z/laz
+          key: laz-${{ env.ZONA }}-${{ github.run_id }}
+          restore-keys: laz-
       - name: LiDAR 2017 (solo las cuadrículas de la zona)
         timeout-minutes: 50
         run: |
@@ -58,8 +64,14 @@ jobs:
           F=ftp://ftp.geo.euskadi.eus/lidar/LIDAR/LIDAR_2017_ETRS89
           for d in 061 062 060 037 038 036; do curl -sfL -m 60 "$F/$d/" | awk -v d=$d '{print d"/"$NF}'; done > /tmp/z/lista.txt
           grep -F -f /tmp/z/tiles.txt /tmp/z/lista.txt | sort -u -t/ -k2,2 > /tmp/z/sel.txt; cat /tmp/z/sel.txt
-          cat /tmp/z/sel.txt | xargs -P 6 -I{} sh -c 'curl -sfL --speed-limit 20000 --speed-time 60 -m 900 "'"$F"'/{}" -o /tmp/z/laz/$(basename {}) && echo "ok {}" || echo "falla {}"'
+          cat /tmp/z/sel.txt | xargs -P 10 -I{} sh -c 'o=/tmp/z/laz/$(basename {}); [ -s "$o" ] && { echo "ya {}"; exit 0; }; for t in 1 2 3; do curl -sfL --speed-limit 20000 --speed-time 60 -m 900 "'"$F"'/{}" -o "$o.part" && mv "$o.part" "$o" && { echo "ok {}"; exit 0; }; rm -f "$o.part"; sleep 5; done; echo "falla {}"'
           ls -la /tmp/z/laz
+      - name: Guardar LiDAR descargado
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: /tmp/z/laz
+          key: laz-${{ env.ZONA }}-${{ github.run_id }}
       - name: Generar el barrio
         run: python3 tools/zona.py "$ZONA" "$LA0" "$LO0" "$LA1" "$LO1" $MARCO
       - name: Guardar
