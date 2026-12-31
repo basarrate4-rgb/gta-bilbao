@@ -8,17 +8,19 @@ permissions:
 jobs:
   lidar:
     runs-on: ubuntu-latest
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - name: Descargar cuadrículas LiDAR 2017 de la zona
+        timeout-minutes: 20
         run: |
           mkdir -p /tmp/laz
           F=ftp://ftp.geo.euskadi.eus/lidar/LIDAR/LIDAR_2017_ETRS89
-          for d in 061 062 037 038; do curl -sfL -m 90 "$F/$d/" | awk -v d=$d '{print d"/"$NF}'; done > /tmp/lista.txt
-          grep -E "/50(35|4[05]|5[05])-478(75|8[05]|9[05])\.laz" /tmp/lista.txt | head -30 > /tmp/sel.txt || true
-          grep -E "/50(3|4|5)" /tmp/lista.txt | head -5
+          curl -sfL -m 60 "$F/061/" | awk '{print $NF}' > /tmp/lista.txt
+          wc -l /tmp/lista.txt
+          grep -E "^50(40|45|50)-478(80|85|90|95)\.laz$" /tmp/lista.txt > /tmp/sel.txt || true
           cat /tmp/sel.txt
-          while read p; do curl -sfL -m 300 "$F/$p" -o "/tmp/laz/$(basename $p)" && echo "ok $p"; done < /tmp/sel.txt
+          cat /tmp/sel.txt | xargs -P 6 -I{} sh -c 'curl -sfL --speed-limit 20000 --speed-time 60 -m 900 "'"$F"'/061/{}" -o /tmp/laz/{} && echo "ok {}" || echo "falla {}"'
           ls -la /tmp/laz
       - name: Calcular alturas
         run: |
