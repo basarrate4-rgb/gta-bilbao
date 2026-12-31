@@ -496,7 +496,7 @@ function buildCity(){
  /* zócalo de piedra donde la calle baja y el edificio queda por encima de la acera */
  const PLINTH=hiTex(q=>{q.fillStyle='#8c8679';q.fillRect(0,0,512,256);for(let y=0;y<256;y+=32)for(let x=(y/32%2)*40;x<512;x+=80){q.fillStyle=['#958f82','#857f73','#9a9487'][(x+y)%3];q.fillRect(x+1,y+1,78,30)}},1/24,1/8,512,256);
  /* cada lado del edificio arranca en la cota de su propia acera: bajo comercial de H0 y, encima, las plantas hasta la cornisa */
- const wallGeo=(pp,top,H0,mode)=>{const P=[],U=[],N=[],I=[];let vi=0;for(let i=0;i<pp.length-2;i+=2){const e=edgeOut(pp,i);if(e.l<1.5)continue;
+ const wallGeo=(pp,top,H0,mode,skip)=>{const P=[],U=[],N=[],I=[];let vi=0;for(let i=0;i<pp.length-2;i+=2){const e=edgeOut(pp,i);if(e.l<1.5)continue;if(skip&&skip(e))continue;
    let sx=e.ax,sy=e.ay,ux=e.ux,uy=e.uy;if(-uy*e.nx+ux*e.ny<0){sx=e.ax+ux*e.l;sy=e.ay+uy*e.l;ux=-ux;uy=-uy}
    const nb=Math.max(1,Math.round(e.l/12)),ex2=sx+ux*e.l,ey2=sy+uy*e.l,gl=Math.min(HT(e.ax+e.nx*3,e.ay+e.ny*3),HT(e.ax+e.ux*e.l+e.nx*3,e.ay+e.uy*e.l+e.ny*3))-.5;
    const y0=mode==='base'?gl:gl+H0,y1=mode==='base'?gl+H0:top;if(y1-y0<.5)continue;
@@ -530,18 +530,31 @@ function buildCity(){
   const cw=new THREE.Mesh(new THREE.BoxGeometry(6,4,3.6),L('#9a968f'));cw.position.set(gx-14,gh+H,gy);scene.add(cw);const cab=new THREE.Mesh(new THREE.BoxGeometry(3.6,3,3.6),L('#f2c400'));cab.position.set(gx+1,gh+H-2,gy+3);scene.add(cab);
   const top=new THREE.Mesh(new THREE.ConeGeometry(1.8,8,4),L('#2c6fd1'));top.position.set(gx,gh+H+6,gy);scene.add(top);
   const cable=new THREE.Mesh(new THREE.BoxGeometry(.15,40,.15),L('#222'));cable.position.set(gx+40,gh+H-20,gy);scene.add(cable);const hook=new THREE.Mesh(new THREE.BoxGeometry(2,1.2,2),L('#f2c400'));hook.position.set(gx+40,gh+H-40,gy);scene.add(hook)};
- let k=0;for(const p of D.polys){if(p.k!=='b')continue;const pts=[];for(let i=0;i<p.p.length-2;i+=2)pts.push(new THREE.Vector2(p.p[i],-p.p[i+1]));if(pts.length<3)continue;
+ /* plantas reales del Catastro de Bizkaia: cada portal con su forma y su número de plantas */
+ const CAT=(D.cat||[]).filter(c=>c.f>0&&c.p.length>=8).map(c=>{let x=0,y=0;const n=c.p.length/2-1;for(let i=0;i<c.p.length-2;i+=2){x+=c.p[i];y+=c.p[i+1]}return {f:c.f,u:c.u,p:c.p,cx:x/n,cy:y/n}});
+ const MEDI=new THREE.MeshLambertMaterial({color:'#b8aa98',side:THREE.DoubleSide}),MB=new Map(),mbPush=(m,g,cx,cy)=>{const key=m.uuid+'|'+Math.floor(cx/700)+'|'+Math.floor(cy/700);let b=MB.get(key);if(!b){b={m,g:[]};MB.set(key,b)}b.g.push(g)};
+ const caps=g=>{const gr=g.groups[0],o=new THREE.BufferGeometry();for(const a of ['position','normal','uv']){const at=g.attributes[a];o.setAttribute(a,new THREE.Float32BufferAttribute(at.array.slice(gr.start*at.itemSize,(gr.start+gr.count)*at.itemSize),at.itemSize))}return o};
+ const BL=[];for(const p of D.polys){if(p.k!=='b')continue;let cx=0,cy=0;const n=p.p.length/2-1;for(let i=0;i<p.p.length-2;i+=2){cx+=p.p[i];cy+=p.p[i+1]}cx/=n;cy/=n;
+  const parts=CAT.filter(c=>inPoly(c.cx,c.cy,p.p));const special=g22At(cx,cy)||Math.hypot(cx-pc[0],cy-pc[1])<500||Math.hypot(cx-1629,cy-1665)<30||n>24;
+  if(!parts.length||special){BL.push(parts.length?Object.assign({},p,{cf:Math.max(...parts.map(c=>c.f))}):p);continue}
+  for(const c of parts)BL.push({k:'b',p:c.p,cf:c.f,cat:1,u:c.u,sib:parts,me:c})}
+ let k=0;for(const p of BL){if(p.k!=='b')continue;const pts=[];for(let i=0;i<p.p.length-2;i+=2)pts.push(new THREE.Vector2(p.p[i],-p.p[i+1]));if(pts.length<3)continue;
   let cxp=0,cyp=0;for(const v of pts){cxp+=v.x;cyp-=v.y}cxp/=pts.length;cyp/=pts.length;
   const ds=pts.map(v=>Math.hypot(v.x-cxp,-v.y-cyp)),rm=ds.reduce((a,b)=>a+b,0)/ds.length,sd=Math.sqrt(ds.reduce((a,b)=>a+(b-rm)**2,0)/ds.length);
   if(pts.length>24&&rm>70&&sd/rm<.15){bullring(cxp,cyp,rm);k++;continue}
   if(Math.hypot(cxp-1629,cyp-1665)<30){obra(p.p);k++;continue}
-  const isAl=(()=>{const al=(D.pois||[]).find(q=>/alh[oó]ndiga/i.test(q.n));if(!al)return false;for(let i=0;i<p.p.length-2;i+=2){const ax=p.p[i],ay=p.p[i+1],dx=p.p[i+2]-ax,dy=p.p[i+3]-ay,l2=dx*dx+dy*dy||1,t=Math.max(0,Math.min(1,((al.x-ax)*dx+(al.y-ay)*dy)/l2));if(Math.hypot(al.x-ax-dx*t,al.y-ay-dy*t)<12)return true}return false})();
-  const sp=g22At(cxp,cyp),near=!sp&&Math.hypot(cxp-pc[0],cyp-pc[1])<500,floors=sp?sp.f:isAl?10:near?9+((k*7)%5):inAI(cxp,cyp)&&k%3===1?3:6+((k*3)%3),H0=12,h=H0+(floors-1)*10.5;
+  const isAl=!p.cat&&(()=>{const al=(D.pois||[]).find(q=>/alh[oó]ndiga/i.test(q.n));if(!al)return false;for(let i=0;i<p.p.length-2;i+=2){const ax=p.p[i],ay=p.p[i+1],dx=p.p[i+2]-ax,dy=p.p[i+3]-ay,l2=dx*dx+dy*dy||1,t=Math.max(0,Math.min(1,((al.x-ax)*dx+(al.y-ay)*dy)/l2));if(Math.hypot(al.x-ax-dx*t,al.y-ay-dy*t)<12)return true}return false})();
+  const sp=p.cat?null:g22At(cxp,cyp),near=!p.cat&&!sp&&Math.hypot(cxp-pc[0],cyp-pc[1])<500,floors=sp?sp.f:isAl?10:p.cf?(near?Math.max(2,p.cf-3):p.cf):near?9+((k*7)%5):inAI(cxp,cyp)&&k%3===1?3:6+((k*3)%3),H0=12,h=H0+(floors-1)*10.5;
   const style=sp?sp.st:isAl?'alh':near?'t0':inAI(cxp,cyp)?['ai1','ai2','ai3'][k%3]:inCD(cxp,cyp)?['cd1','cd2','cd1','cd3'][k%4]:inGZ(cxp,cyp)?['c1','c2','c3','c1','c2','c3','c2'][k%7]:['o1','o2','o1','o3','o1'][k%5],roof=(near||sp)?flat[k%flat.length]:tiles[k%tiles.length];
   let hb=1e9,ht=-1e9;for(const v of pts){const e=HT(v.x,-v.y);hb=Math.min(hb,e);ht=Math.max(ht,e)}const ex=ht-hb;
   const shp=new THREE.Shape(pts),g0=new THREE.ExtrudeGeometry(shp,{depth:H0+ex,bevelEnabled:false});g0.rotateX(-Math.PI/2);g0.translate(0,hb-.5,0);const classic=!sp&&!isAl&&!near,baseM=sp&&sp.base?sp.base:near&&!isAl?portico:inAI(cxp,cyp)?aiShops[k%2]:inCD(cxp,cyp)?cdShops[k%3]:inGZ(cxp,cyp)?gzShops[k%4]:shops[k%shops.length];
-  scene.add(new THREE.Mesh(g0,[roof,classic?HID:baseM]));if(classic)scene.add(new THREE.Mesh(wallGeo(p.p,0,H0,'base'),baseM));
-  const g1=new THREE.ExtrudeGeometry(shp,{depth:h-H0,bevelEnabled:false});g1.rotateX(-Math.PI/2);g1.translate(0,H0+ex+hb-.5,0);scene.add(new THREE.Mesh(g1,[roof,classic?HID:facades[style]]));if(classic)scene.add(new THREE.Mesh(wallGeo(p.p,hb-.5+ex+h,H0,'fac'),facades[style]));if(isAl)ALB={hb,ex,h};if(sp)(sp.kind==='w'||sp.kind==='t'?g22Extra:sp.kind==='c11'||sp.kind==='curv'?casExtra:g47Extra)(sp,p.p,hb,ex,h,H0);
+  const nbAt=e=>{if(!p.sib)return null;const mx=e.ax+e.ux*e.l/2+e.nx*1.5,my=e.ay+e.uy*e.l/2+e.ny*1.5;for(const o of p.sib)if(o!==p.me&&inPoly(mx,my,o.p))return o;return null};
+  if(classic){mbPush(roof,caps(g0),cxp,cyp);mbPush(baseM,wallGeo(p.p,0,H0,'base',nbAt),cxp,cyp);
+   if(p.sib){const P=[],N=[],U=[],own=H0+(floors-1)*10.5;for(let i=0;i<p.p.length-2;i+=2){const e=edgeOut(p.p,i);if(e.l<1.5)continue;const o=nbAt(e);if(!o)continue;const oh=12+(o.f-1)*10.5;if(oh>=own-.5)continue;
+     const gl=Math.min(HT(e.ax+e.nx*3,e.ay+e.ny*3),HT(e.ax+e.ux*e.l+e.nx*3,e.ay+e.uy*e.l+e.ny*3))-.5,y0=hb-.5+ex+oh,y1=hb-.5+ex+h,bx=e.ax+e.ux*e.l,by=e.ay+e.uy*e.l;
+     P.push(e.ax,y0,e.ay, bx,y0,by, bx,y1,by, e.ax,y0,e.ay, bx,y1,by, e.ax,y1,e.ay);for(let q=0;q<6;q++)N.push(e.nx,0,e.ny);U.push(0,0,e.l/40,0,e.l/40,(y1-y0)/40,0,0,e.l/40,(y1-y0)/40,0,(y1-y0)/40)}
+    if(P.length){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));mbPush(MEDI,g,cxp,cyp)}}}else scene.add(new THREE.Mesh(g0,[roof,baseM]));
+  const g1=new THREE.ExtrudeGeometry(shp,{depth:h-H0,bevelEnabled:false});g1.rotateX(-Math.PI/2);g1.translate(0,H0+ex+hb-.5,0);if(classic){if(floors>1){mbPush(roof,caps(g1),cxp,cyp);mbPush(facades[style],wallGeo(p.p,hb-.5+ex+h,H0,'fac',nbAt),cxp,cyp)}}else scene.add(new THREE.Mesh(g1,[roof,facades[style]]));if(isAl)ALB={hb,ex,h};if(sp)(sp.kind==='w'||sp.kind==='t'?g22Extra:sp.kind==='c11'||sp.kind==='curv'?casExtra:g47Extra)(sp,p.p,hb,ex,h,H0);
   if(near&&!isAl){const yTop=hb-.5+H0+ex,yRoof=hb-.5+ex+h,pgeo=boxUV(22,Math.max(4,yRoof-yTop-3),2.6),pm=[];
    for(let i=0;i<p.p.length-2;i+=2){const ax=p.p[i],ay=p.p[i+1],dx=p.p[i+2]-ax,dy=p.p[i+3]-ay,Ll=Math.hypot(dx,dy);if(Ll<14)continue;const ux=dx/Ll,uy=dy/Ll,ang=Math.atan2(uy,ux);let nx=-uy,ny=ux;if(inPoly(ax+dx/2+nx*2,ay+dy/2+ny*2,p.p)){nx=-nx;ny=-ny}
     for(let t=6;t<Ll-3;t+=12){const x=ax+ux*t+nx*2.4,y=ay+uy*t+ny*2.4;COLS.push([x,y,HT(x,y),yTop])}
@@ -554,6 +567,7 @@ function buildCity(){
   if(near){let yb2=h+ex+hb-.5;for(const [sc,dep] of (isAl?[[.78,9]]:[[.86,21],[.7,10.5]])){const inner=pts.map(v=>new THREE.Vector2(cxp+(v.x-cxp)*sc,-cyp+(v.y+cyp)*sc)),g2=new THREE.ExtrudeGeometry(new THREE.Shape(inner),{depth:dep,bevelEnabled:false});g2.rotateX(-Math.PI/2);g2.translate(0,yb2,0);scene.add(new THREE.Mesh(g2,[roof,isAl?plain:facades.t0]));yb2+=dep}
    if(inPoly(cxp,cyp,p.p)){const m=new THREE.Mesh(new THREE.BoxGeometry(9,4,6),machine);m.position.set(cxp,yb2+2,cyp);scene.add(m)}}
   k++}
+ for(const b of MB.values()){const idx=b.g.filter(g=>g.index),non=b.g.filter(g=>!g.index);for(const L2 of [idx,non]){if(!L2.length)continue;const mg=THREE.BufferGeometryUtils.mergeGeometries(L2,false);if(mg)scene.add(new THREE.Mesh(mg,b.m))}}
  /* alféizares de piedra, imposta sobre los bajos y cornisa en lo alto, todos en una sola tirada por tipo */
  {const mk=(arr,h,d,col)=>{if(!arr.length)return;const im=new THREE.InstancedMesh(new THREE.BoxGeometry(1,h,d),L(col),arr.length),m4=new THREE.Matrix4(),q4=new THREE.Quaternion(),v4=new THREE.Vector3(),s4=new THREE.Vector3(),up=new THREE.Vector3(0,1,0);
    arr.forEach((a,i)=>{q4.setFromAxisAngle(up,a[3]);m4.compose(v4.set(a[0],a[1],a[2]),q4,s4.set(a[4],1,1));im.setMatrixAt(i,m4)});im.receiveShadow=true;scene.add(im)};
@@ -1330,7 +1344,7 @@ function g3dStart(){if(!window.G3D||!G3D.start)return;const keep=new Set([P.mesh
  G3D.start({scene,cam,R3,ref:[rx,rz],refY:ry,refEle:ry/(D.S||3.5)+(EL?EL.b:0),
   onReady:()=>{G3=true;for(const o of CITY)o.visible=false;scene.fog.near=420;scene.fog.far=1800;toast('Edificios reales de Google')},
   onFail:()=>console.warn('Google 3D: no se pudo cargar')})}
-function start(saved){loop();Promise.all([fetch('data/ametzola.json').then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}),loadModels(),loadTextures()]).then(([d])=>setup(d,saved)).catch(()=>{hintEl.textContent='No se ha podido cargar el mapa. Vuelve a abrir la página.'})}
+function start(saved){loop();Promise.all([fetch('data/ametzola.json').then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}),loadModels(),loadTextures(),fetch('data/catastro.json').then(r=>r.ok?r.json():null).catch(()=>null)]).then(([d,,,cat])=>{if(cat)d.cat=cat.b;setup(d,saved)}).catch(()=>{hintEl.textContent='No se ha podido cargar el mapa. Vuelve a abrir la página.'})}
 window.claude?.hot?.snapshot?.(()=>({x:(P.car||P).x,y:(P.car||P).y,stars}));
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 }
