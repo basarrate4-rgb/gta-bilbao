@@ -1,0 +1,70 @@
+name: Generar barrio (OSM, Catastro, LiDAR, ortofoto)
+on:
+  push:
+    paths: ['.github/workflows/zona.yml','tools/zona.py']
+  workflow_dispatch:
+permissions:
+  contents: write
+env:
+  ZONA: indautxu
+  LA0: '43.2655'
+  LO0: '-2.9455'
+  LA1: '43.2572'
+  LO1: '-2.9320'
+jobs:
+  zona:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Herramientas
+        run: |
+          sudo apt-get install -y -qq osmium-tool >/dev/null
+          pip install -q "laspy[lazrs]" pyproj scipy pillow numpy
+          mkdir -p /tmp/z/laz
+      - name: OpenStreetMap (Geofabrik)
+        run: |
+          curl -sfL -m 600 https://download.geofabrik.de/europe/spain/pais-vasco-latest.osm.pbf -o /tmp/z/pv.osm.pbf
+          osmium extract -b "$LO0,$LA1,$LO1,$LA0" --strategy=smart /tmp/z/pv.osm.pbf -o /tmp/z/zona.osm.pbf --overwrite
+          osmium export /tmp/z/zona.osm.pbf -o /tmp/z/osm.geojson --overwrite -a type
+          ls -la /tmp/z
+      - name: Catastro de Bizkaia
+        run: |
+          B="https://geo.bizkaia.eus/arcgisserverinspire/rest/services/Catastro/Buildings/MapServer/exts/InspireFeatureDownload/service"
+          curl -sfL -m 300 "$B?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=bu-core2d:Building&SRSNAME=urn:ogc:def:crs:EPSG::4258&BBOX=$LA1,$LO0,$LA0,$LO1,urn:ogc:def:crs:EPSG::4258&COUNT=10000" -o /tmp/z/cat.gml
+          grep -c "<bu-core2d:Building " /tmp/z/cat.gml
+      - name: Ortofoto verdadera urbana 2026
+        run: |
+          W="https://www.geo.euskadi.eus/WMS_ORTOARGAZKIAK?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=ORTO_VERDADERA_URBANA_2026&STYLES=&CRS=EPSG:4258&FORMAT=image/jpeg"
+          HH=$(python3 -c "import math;print(int(2048*($LA0-$LA1)*110540/(($LO1-$LO0)*111320*math.cos(math.radians(($LA0+$LA1)/2)))))")
+          for i in 0 1; do for j in 0 1; do
+            a=$(python3 -c "print($LA1+($LA0-$LA1)*$j/2, $LO0+($LO1-$LO0)*$i/2, $LA1+($LA0-$LA1)*($j+1)/2, $LO0+($LO1-$LO0)*($i+1)/2, sep=',')")
+            curl -sfL -m 180 "$W&BBOX=$a&WIDTH=2048&HEIGHT=$HH" -o "/tmp/z/orto_${i}_${j}.jpg" && echo "orto $i $j"
+          done; done
+      - name: LiDAR 2017 (solo las cuadrículas de la zona)
+        timeout-minutes: 20
+        run: |
+          python3 - > /tmp/z/tiles.txt <<'P'
+          import os
+          from pyproj import Transformer
+          t=Transformer.from_crs(4258,25830,always_xy=True)
+          la0,lo0,la1,lo1=[float(os.environ[k]) for k in ('LA0','LO0','LA1','LO1')]
+          xs,ys=zip(*[t.transform(lo,la) for lo in (lo0,lo1) for la in (la0,la1)])
+          for X in range(int(min(xs)//500)*5-5,int(max(xs)//500)*5+6,5):
+            for Y in range(int(min(ys)//500)*5-5,int(max(ys)//500)*5+6,5):
+              print(f"{X:04d}-{Y:05d}.laz")
+          P
+          F=ftp://ftp.geo.euskadi.eus/lidar/LIDAR/LIDAR_2017_ETRS89
+          for d in 061 062 037 038; do curl -sfL -m 60 "$F/$d/" | awk -v d=$d '{print d"/"$NF}'; done > /tmp/z/lista.txt
+          grep -F -f /tmp/z/tiles.txt /tmp/z/lista.txt | sort -u -t/ -k2,2 > /tmp/z/sel.txt; cat /tmp/z/sel.txt
+          cat /tmp/z/sel.txt | xargs -P 6 -I{} sh -c 'curl -sfL --speed-limit 20000 --speed-time 60 -m 900 "'"$F"'/{}" -o /tmp/z/laz/$(basename {}) && echo "ok {}" || echo "falla {}"'
+          ls -la /tmp/z/laz
+      - name: Generar el barrio
+        run: python3 tools/zona.py "$ZONA" "$LA0" "$LO0" "$LA1" "$LO1"
+      - name: Guardar
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git pull -q --rebase || true
+          git add data/${ZONA}*.json data/${ZONA}_lidar.png textures/${ZONA}_orto.jpg
+          git diff --cached --quiet || (git commit -m "Barrio ${ZONA}: datos abiertos" && git push)
