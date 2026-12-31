@@ -1,0 +1,29 @@
+name: Sondear servicios de datos abiertos
+on:
+  push:
+    paths: ['.github/workflows/sondeo.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  sondeo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Capacidades de los servicios
+        run: |
+          mkdir -p data/raw/sondeo; cd data/raw/sondeo
+          curl -sfL -m 60 "https://www.geo.euskadi.eus/WMS_ORTOARGAZKIAK?request=GetCapabilities&service=WMS" -o orto_caps.xml || echo falla orto
+          curl -sfL -m 60 "https://servicios.idee.es/wcs-inspire/mds?request=GetCapabilities&service=WCS&version=2.0.1" -o ign_mds_caps.xml || echo falla mds
+          curl -sfL -m 60 "https://servicios.idee.es/wcs-inspire/mdt?request=GetCapabilities&service=WCS&version=2.0.1" -o ign_mdt_caps.xml || echo falla mdt
+          curl -sfL -m 60 "https://www.geo.euskadi.eus/WCS_KOTAK?request=GetCapabilities&service=WCS" -o euskadi_wcs_caps.xml || echo falla wcs euskadi
+          curl -sfL -m 90 "ftp://ftp.geo.euskadi.eus/lidar/" -o lidar_root.txt || echo falla ftp
+          for d in $(awk '{print $NF}' lidar_root.txt 2>/dev/null); do curl -sfL -m 60 "ftp://ftp.geo.euskadi.eus/lidar/$d/" -o "lidar_$d.txt" || true; done
+          ls -la
+      - name: Guardar
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git pull -q --rebase || true
+          git add data/raw/sondeo
+          git diff --cached --quiet || (git commit -m "Sondeo de servicios" && git push)
