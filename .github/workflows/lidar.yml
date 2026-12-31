@@ -1,0 +1,33 @@
+name: LiDAR del Gobierno Vasco (alturas y tejados)
+on:
+  push:
+    paths: ['.github/workflows/lidar.yml','tools/lidar.py']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  lidar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Descargar cuadrículas LiDAR 2017 de la zona
+        run: |
+          mkdir -p /tmp/laz
+          F=ftp://ftp.geo.euskadi.eus/lidar/LIDAR/LIDAR_2017_ETRS89
+          for d in 061 062 037 038; do curl -sfL -m 90 "$F/$d/" | awk -v d=$d '{print d"/"$NF}'; done > /tmp/lista.txt
+          grep -E "/50(35|4[05]|5[05])-478(75|8[05]|9[05])\.laz" /tmp/lista.txt | head -30 > /tmp/sel.txt || true
+          grep -E "/50(3|4|5)" /tmp/lista.txt | head -5
+          cat /tmp/sel.txt
+          while read p; do curl -sfL -m 300 "$F/$p" -o "/tmp/laz/$(basename $p)" && echo "ok $p"; done < /tmp/sel.txt
+          ls -la /tmp/laz
+      - name: Calcular alturas
+        run: |
+          pip install -q "laspy[lazrs]" pyproj scipy pillow numpy
+          python3 tools/lidar.py
+      - name: Guardar
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git pull -q --rebase || true
+          git add data/lidar.png data/lidar.json
+          git diff --cached --quiet || (git commit -m "Alturas LiDAR 2017 (Gobierno Vasco)" && git push)
