@@ -97,7 +97,7 @@ function buildMask(){MW=Math.ceil(WX/MC);MH=Math.ceil(WY/MC);const m=document.cr
   mask[i]=(r>128&&g<110)||(b>128&&r<110&&g<110)?0:(g>128&&r<110&&b<110)?1:(r>128&&g>128&&b<110)?3:(g>128&&b>128&&r<110)?4:2}}
 
 /* edificios con ventanas, árboles */
-let TREES=null,ALB=null,NB=null;
+let TREES=null,ALB=null,NB=null,ORTOTEX=null,ORTOCL=[];
 /* texturas fotográficas CC0 (Poly Haven), en textures/ */
 const TEXIMG={};
 const loadTextures=()=>Promise.all(Object.entries({asph:'asphalt_02',leaf:'leafy_grass',pav:'brick_pavement_02',cob:'cobblestone_floor_01',brick:'red_brick_03',plas:'plaster_grey_04'}).map(([k,f])=>new Promise(r=>{const i=new Image();i.onload=()=>{TEXIMG[k]=i;r()};i.onerror=()=>r();i.src='textures/'+f+'.jpg'})));
@@ -489,7 +489,7 @@ function buildCity(){
  const plain=L('#f2f0eb'),machine=L('#9b978f');
  const flat=['#c9c3b6','#bdb6a8','#b2ab9e'].map(L),tiles=['#c4643f','#b85a3a','#cf7148'].map(L);
  /* tejados con la ortofoto verdadera urbana 2026 del Gobierno Vasco; uv = (x,-y) en unidades del juego */
- const ORTO=(()=>{const t=new THREE.TextureLoader().load('textures/orto_tejados.jpg');t.repeat.set(1/WX,1/WY);t.offset.set(0,1);t.anisotropy=4;return new THREE.MeshLambertMaterial({map:t,color:new THREE.Color(1.35,1.3,1.25),side:THREE.DoubleSide})})();
+ const ORTO=(()=>{const t=ORTOTEX.clone();if(ORTOTEX.image&&ORTOTEX.image.width)t.needsUpdate=true;ORTOCL.push(t);t.repeat.set(1/WX,1/WY);t.offset.set(0,1);t.anisotropy=4;return new THREE.MeshLambertMaterial({map:t,color:new THREE.Color(1.35,1.3,1.25),side:THREE.DoubleSide})})();
  const LID=D.lid,ndAt=(x,y)=>{if(!LID)return null;const i=Math.floor(x/LID.cell),j=Math.floor(y/LID.cell);if(i<0||j<0||i>=LID.GX||j>=LID.GY)return null;return LID.a[j*LID.GX+i]*(D.S||3.5)};
  /* tejado medido: rejilla de 1 m dentro de la planta; devuelve cota de alero (T), cumbrera y la malla */
  const lidRoof=(pp)=>{if(!LID)return null;const c=LID.cell;let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(let i=0;i<pp.length;i+=2){x0=Math.min(x0,pp[i]);x1=Math.max(x1,pp[i]);y0=Math.min(y0,pp[i+1]);y1=Math.max(y1,pp[i+1])}
@@ -636,6 +636,8 @@ function buildCity(){
  const barkT=document.createElement('canvas');barkT.width=32;barkT.height=128;{const q=barkT.getContext('2d');q.fillStyle='#7d7465';q.fillRect(0,0,32,128);for(let i=0;i<160;i++){q.fillStyle=['#655d50','#958b7a','#70675a','#a39a89'][i%4];q.fillRect(Math.random()*32,Math.random()*128,1+Math.random()*2,4+Math.random()*12)}}
  const leafT=document.createElement('canvas');leafT.width=leafT.height=256;{const q=leafT.getContext('2d');q.fillStyle='#7f9b4c';q.fillRect(0,0,256,256);for(let i=0;i<2600;i++){const x=Math.random()*256,y=Math.random()*256,r=1.5+Math.random()*3.5;q.fillStyle=['#5e7a35','#8fae56','#6c8a3e','#a3c064','#4f6a2c','#7a9848'][i%6];q.beginPath();q.ellipse(x,y,r,r*.6,Math.random()*3,0,7);q.fill()}}
  const lt=new THREE.CanvasTexture(leafT);lt.wrapS=lt.wrapT=THREE.RepeatWrapping;lt.repeat.set(3,3);lt.anisotropy=AN;const bt=new THREE.CanvasTexture(barkT);bt.wrapS=bt.wrapT=THREE.RepeatWrapping;bt.repeat.set(2,1);
+ /* árboles reales: posición y altura medidas por el LiDAR 2017 */
+ if(D.arb&&D.arb.length){tp.length=0;for(const [x,y,hm] of D.arb)tp.push([x,y,Math.max(.35,Math.min(2.2,hm*(D.S||3.5)/24.5))])}
  const trunk=new THREE.InstancedMesh(trunkG,new THREE.MeshLambertMaterial({map:bt}),tp.length),crown=new THREE.InstancedMesh(crownG,new THREE.MeshLambertMaterial({map:lt,vertexColors:true}),tp.length);
  const TC=new THREE.Color(),tints=['#ffffff','#e3f0c8','#f4ffd9','#d4e4b4','#ecf5d0','#c9dba8'];
  tp.forEach((t,i)=>{const s=t[2],a=rr()*6.28;Q.setFromAxisAngle(UP,a);M.compose(V.set(t[0],HT(t[0],t[1])+7*s,t[1]),Q,S.set(s,s,s));trunk.setMatrixAt(i,M);M.compose(V.set(t[0],HT(t[0],t[1])+18.5*s,t[1]),Q,S.set(s*(1.1+rr()*.25),s*(1+rr()*.2),s*(1.1+rr()*.25)));crown.setMatrixAt(i,M);crown.setColorAt(i,TC.set(tints[(rr()*tints.length)|0]))});
@@ -1329,13 +1331,16 @@ function setup(data,saved){D=data;WX=D.W;WY=D.H;NX=i=>D.nodes[2*i];NY=i=>D.nodes
   const det=new THREE.CanvasTexture(dc),mac=new THREE.CanvasTexture(mc);for(const t of [det,mac]){t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=R3.capabilities.getMaxAnisotropy()}
   /* asfalto y adoquín fotográficos (Poly Haven, CC0) mezclados según el color pintado en el plano */
   const mkT=k=>{if(!TEXIMG[k])return det;const t=new THREE.Texture(TEXIMG[k]);t.needsUpdate=true;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=R3.capabilities.getMaxAnisotropy();return t};const asT=mkT('asph'),pvT=mkT('pav'),lfT=mkT('leaf');
-  gmat.onBeforeCompile=sh=>{sh.uniforms.det={value:det};sh.uniforms.asph={value:asT};sh.uniforms.pav={value:pvT};sh.uniforms.leaf={value:lfT};sh.uniforms.repG={value:new THREE.Vector2(WX/10,WY/10)};sh.uniforms.repA={value:new THREE.Vector2(WX/16,WY/16)};sh.uniforms.repP={value:new THREE.Vector2(WX/6,WY/6)};sh.uniforms.mac={value:mac};sh.uniforms.rep={value:new THREE.Vector2(WX/14,WY/14)};sh.uniforms.rep2={value:new THREE.Vector2(WX/150,WY/150)};
-   sh.fragmentShader='uniform sampler2D det;uniform sampler2D mac;uniform sampler2D asph;uniform sampler2D pav;uniform sampler2D leaf;uniform vec2 repG;uniform vec2 rep;uniform vec2 rep2;uniform vec2 repA;uniform vec2 repP;\n'+sh.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+  ORTOTEX=new THREE.TextureLoader().load('textures/orto.jpg',t=>{t.needsUpdate=true;ORTOCL.forEach(c=>c.needsUpdate=true)});ORTOTEX.wrapS=ORTOTEX.wrapT=THREE.RepeatWrapping;ORTOTEX.anisotropy=R3.capabilities.getMaxAnisotropy();
+  gmat.onBeforeCompile=sh=>{sh.uniforms.orto={value:ORTOTEX};sh.uniforms.det={value:det};sh.uniforms.asph={value:asT};sh.uniforms.pav={value:pvT};sh.uniforms.leaf={value:lfT};sh.uniforms.repG={value:new THREE.Vector2(WX/10,WY/10)};sh.uniforms.repA={value:new THREE.Vector2(WX/16,WY/16)};sh.uniforms.repP={value:new THREE.Vector2(WX/6,WY/6)};sh.uniforms.mac={value:mac};sh.uniforms.rep={value:new THREE.Vector2(WX/14,WY/14)};sh.uniforms.rep2={value:new THREE.Vector2(WX/150,WY/150)};
+   sh.fragmentShader='uniform sampler2D orto;uniform sampler2D det;uniform sampler2D mac;uniform sampler2D asph;uniform sampler2D pav;uniform sampler2D leaf;uniform vec2 repG;uniform vec2 rep;uniform vec2 rep2;uniform vec2 repA;uniform vec2 repP;\n'+sh.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
     {vec3 c0=diffuseColor.rgb;float gr=smoothstep(.03,.12,diffuseColor.g-max(diffuseColor.r,diffuseColor.b));vec3 d=texture2D(det,vMapUv*rep).rgb*2.;vec3 d2=texture2D(det,vMapUv*rep*.37).rgb*2.;float m=texture2D(mac,vMapUv*rep2).r*2.;
      float lg=dot(texture2D(leaf,vMapUv*repG).rgb,vec3(.3333))/.519;vec3 grass=diffuseColor.rgb*mix(1.,clamp(lg,.45,1.7),.9)*mix(vec3(1.),mix(d,d2,.5),.25)*mix(1.,m,.55);vec3 pave=diffuseColor.rgb*mix(1.,d.g,.18);diffuseColor.rgb=mix(pave,grass,gr);
      float mx=max(c0.r,max(c0.g,c0.b)),mn=min(c0.r,min(c0.g,c0.b));float isA=(1.-smoothstep(.04,.1,mx-mn))*(1.-smoothstep(.27,.34,mx));float isB=smoothstep(.12,.22,c0.r-c0.b)*(1.-gr);
      float la=dot(texture2D(asph,vMapUv*repA).rgb,vec3(.3333))/.351;float lp=dot(texture2D(pav,vMapUv*repP).rgb,vec3(.3333))/.29;
-     diffuseColor.rgb*=mix(1.,clamp(la,.4,1.8),isA*.9)*mix(1.,clamp(lp,.3,1.9),isB*.85);}`)}}
+     diffuseColor.rgb*=mix(1.,clamp(la,.4,1.8),isA*.9)*mix(1.,clamp(lp,.3,1.9),isB*.85);
+     /* suelo real: ortofoto verdadera urbana 2026 (Gobierno Vasco) con el grano fotográfico encima */
+     float lc=max(dot(c0,vec3(.3333)),.02),fac=clamp(dot(diffuseColor.rgb,vec3(.3333))/lc,.55,1.6);vec3 o=texture2D(orto,vMapUv).rgb*1.3;diffuseColor.rgb=o*mix(1.,fac,.55);}`)}}
  gTex.minFilter=THREE.LinearMipmapLinearFilter;const gm=new THREE.Mesh(tg,gmat);scene.add(gm);
  const og=new THREE.PlaneGeometry(9000,9000,180,180);og.rotateX(-Math.PI/2);og.translate(WX/2,0,WY/2);{const pa=og.attributes.position;for(let i=0;i<pa.count;i++){const x=pa.getX(i),z=pa.getZ(i),inside=x>60&&x<WX-60&&z>60&&z<WY-60;pa.setY(i,inside?-60:HT(x,z)-1)}}og.computeVertexNormals();
  const out=new THREE.Mesh(og,L('#8f8a80'));scene.add(out);
@@ -1368,7 +1373,7 @@ function g3dStart(){if(!window.G3D||!G3D.start)return;const keep=new Set([P.mesh
   onFail:()=>console.warn('Google 3D: no se pudo cargar')})}
 /* LiDAR 2017 (Gobierno Vasco): altura sobre el suelo a 1 m, en cm (R byte alto, G bajo; B = edificio) */
 function loadLidar(){return Promise.all([fetch('data/lidar.json').then(r=>r.ok?r.json():null),fetch('data/lidar.png').then(r=>r.ok?r.blob():null)]).then(([m,b])=>{if(!m||!b)return null;return createImageBitmap(b,{colorSpaceConversion:'none',premultiplyAlpha:'none'}).then(im=>{const c=document.createElement('canvas');c.width=im.width;c.height=im.height;const q=c.getContext('2d',{willReadFrequently:true});q.drawImage(im,0,0);const d=q.getImageData(0,0,im.width,im.height).data,n=im.width*im.height,a=new Float32Array(n),bb=new Uint8Array(n);for(let i=0;i<n;i++){a[i]=(d[4*i]*256+d[4*i+1])/100;bb[i]=d[4*i+2]>127?1:0}return {GX:im.width,GY:im.height,cell:m.cell,a,b:bb}})}).catch(()=>null)}
-function start(saved){loop();Promise.all([fetch('data/ametzola.json').then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}),loadModels(),loadTextures(),fetch('data/catastro.json').then(r=>r.ok?r.json():null).catch(()=>null),loadLidar()]).then(([d,,,cat,li])=>{if(cat)d.cat=cat.b;d.lid=li;setup(d,saved)}).catch(()=>{hintEl.textContent='No se ha podido cargar el mapa. Vuelve a abrir la página.'})}
+function start(saved){loop();Promise.all([fetch('data/ametzola.json').then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}),loadModels(),loadTextures(),fetch('data/catastro.json').then(r=>r.ok?r.json():null).catch(()=>null),loadLidar(),fetch('data/arboles.json').then(r=>r.ok?r.json():null).catch(()=>null)]).then(([d,,,cat,li,arb])=>{if(cat)d.cat=cat.b;d.lid=li;if(arb)d.arb=arb.t;setup(d,saved)}).catch(()=>{hintEl.textContent='No se ha podido cargar el mapa. Vuelve a abrir la página.'})}
 window.claude?.hot?.snapshot?.(()=>({x:(P.car||P).x,y:(P.car||P).y,stars}));
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 }
