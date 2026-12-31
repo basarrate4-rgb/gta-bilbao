@@ -7,15 +7,15 @@ permissions:
   contents: write
 env:
   ZONA: bilbao
-  LA0: '43.265590'
-  LO0: '-2.9463081'
-  LA1: '43.252325'
-  LO1: '-2.9320'
-  MARCO: '43.257836 283797 386890'
+  LA0: '43.27630'
+  LO0: '-2.96200'
+  LA1: '43.25233'
+  LO1: '-2.92250'
+  MARCO: '43.257836 -2.9463081 283797 386890'
 jobs:
   zona:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - name: Herramientas
@@ -38,12 +38,12 @@ jobs:
         run: |
           W="https://www.geo.euskadi.eus/WMS_ORTOARGAZKIAK?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=ORTO_VERDADERA_URBANA_2026&STYLES=&CRS=EPSG:4258&FORMAT=image/jpeg"
           HH=$(python3 -c "import math;print(int(2048*($LA0-$LA1)*110540/(($LO1-$LO0)*111320*math.cos(math.radians(($LA0+$LA1)/2)))))")
-          for i in 0 1; do for j in 0 1; do
-            a=$(python3 -c "print($LA1+($LA0-$LA1)*$j/2, $LO0+($LO1-$LO0)*$i/2, $LA1+($LA0-$LA1)*($j+1)/2, $LO0+($LO1-$LO0)*($i+1)/2, sep=',')")
+          for i in 0 1 2 3; do for j in 0 1 2 3; do
+            a=$(python3 -c "print($LA1+($LA0-$LA1)*$j/4, $LO0+($LO1-$LO0)*$i/4, $LA1+($LA0-$LA1)*($j+1)/4, $LO0+($LO1-$LO0)*($i+1)/4, sep=',')")
             curl -sfL -m 180 "$W&BBOX=$a&WIDTH=2048&HEIGHT=$HH" -o "/tmp/z/orto_${i}_${j}.jpg" && echo "orto $i $j"
           done; done
       - name: LiDAR 2017 (solo las cuadrículas de la zona)
-        timeout-minutes: 20
+        timeout-minutes: 50
         run: |
           python3 - > /tmp/z/tiles.txt <<'P'
           import os
@@ -56,7 +56,7 @@ jobs:
               print(f"{X:04d}-{Y:05d}.laz")
           P
           F=ftp://ftp.geo.euskadi.eus/lidar/LIDAR/LIDAR_2017_ETRS89
-          for d in 061 062 037 038; do curl -sfL -m 60 "$F/$d/" | awk -v d=$d '{print d"/"$NF}'; done > /tmp/z/lista.txt
+          for d in 061 062 060 037 038 036; do curl -sfL -m 60 "$F/$d/" | awk -v d=$d '{print d"/"$NF}'; done > /tmp/z/lista.txt
           grep -F -f /tmp/z/tiles.txt /tmp/z/lista.txt | sort -u -t/ -k2,2 > /tmp/z/sel.txt; cat /tmp/z/sel.txt
           cat /tmp/z/sel.txt | xargs -P 6 -I{} sh -c 'curl -sfL --speed-limit 20000 --speed-time 60 -m 900 "'"$F"'/{}" -o /tmp/z/laz/$(basename {}) && echo "ok {}" || echo "falla {}"'
           ls -la /tmp/z/laz
