@@ -1,0 +1,37 @@
+name: Descargar datos abiertos (Catastro de Bizkaia y OSM)
+on:
+  push:
+    paths: ['.github/workflows/datos.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  datos:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Catastro de Bizkaia (INSPIRE Edificios, CC BY 4.0)
+        run: |
+          mkdir -p data/raw
+          B="https://geo.bizkaia.eus/arcgisserverinspire/rest/services/Catastro/Buildings/MapServer/exts/InspireFeatureDownload/service"
+          # zona del juego, con margen (lat/lon ETRS89)
+          BB="43.2518,-2.9468,43.2583,-2.9353"
+          curl -sfL "$B?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetCapabilities" -o data/raw/bu_caps.xml || echo "caps falla"
+          curl -sfL "$B?SERVICE=WFS&VERSION=2.0.0&REQUEST=DescribeFeatureType" -o data/raw/bu_desc.xml || echo "desc falla"
+          for T in $(grep -o '<wfs:Name>[^<]*</wfs:Name>\|<Name>[^<]*</Name>' data/raw/bu_caps.xml | sed 's/<[^>]*>//g' | sort -u); do
+            f=$(echo "$T" | tr ':' '_')
+            curl -sfL "$B?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=$T&SRSNAME=urn:ogc:def:crs:EPSG::4258&BBOX=$BB,urn:ogc:def:crs:EPSG::4258&COUNT=5000" -o "data/raw/$f.gml" && echo "ok $T $(wc -c < data/raw/$f.gml)" || echo "falla $T"
+          done
+          ls -la data/raw
+      - name: OpenStreetMap (alturas y plantas, ODbL)
+        run: |
+          Q='[out:json][timeout:90];(way["building"](43.2518,-2.9468,43.2583,-2.9353);way["building:part"](43.2518,-2.9468,43.2583,-2.9353);relation["building"](43.2518,-2.9468,43.2583,-2.9353););out tags geom;'
+          curl -sf --data-urlencode "data=$Q" https://overpass-api.de/api/interpreter -o data/raw/osm_buildings.json || curl -sf --data-urlencode "data=$Q" https://overpass.kumi.systems/api/interpreter -o data/raw/osm_buildings.json || echo "osm falla"
+          ls -la data/raw
+      - name: Guardar en el repositorio
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git pull -q --rebase || true
+          git add data/raw
+          git diff --cached --quiet || (git commit -m "Datos abiertos: edificios del Catastro de Bizkaia y OSM" && git push)
