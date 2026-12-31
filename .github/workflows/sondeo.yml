@@ -10,20 +10,29 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Capacidades de los servicios
+      - name: Carpetas de LiDAR y modelos de elevación
         run: |
           mkdir -p data/raw/sondeo; cd data/raw/sondeo
-          curl -sfL -m 60 "https://www.geo.euskadi.eus/WMS_ORTOARGAZKIAK?request=GetCapabilities&service=WMS" -o orto_caps.xml || echo falla orto
-          curl -sfL -m 60 "https://servicios.idee.es/wcs-inspire/mds?request=GetCapabilities&service=WCS&version=2.0.1" -o ign_mds_caps.xml || echo falla mds
-          curl -sfL -m 60 "https://servicios.idee.es/wcs-inspire/mdt?request=GetCapabilities&service=WCS&version=2.0.1" -o ign_mdt_caps.xml || echo falla mdt
-          curl -sfL -m 60 "https://www.geo.euskadi.eus/WCS_KOTAK?request=GetCapabilities&service=WCS" -o euskadi_wcs_caps.xml || echo falla wcs euskadi
-          curl -sfL -m 90 "ftp://ftp.geo.euskadi.eus/lidar/" -o lidar_root.txt || echo falla ftp
-          for d in $(awk '{print $NF}' lidar_root.txt 2>/dev/null); do curl -sfL -m 60 "ftp://ftp.geo.euskadi.eus/lidar/$d/" -o "lidar_$d.txt" || true; done
-          ls -la
+          F=ftp://ftp.geo.euskadi.eus/lidar
+          lst(){ curl -sfL -m 60 "$1/" || true; }
+          lst $F/MDE > mde.txt
+          for d in $(awk '{print $NF}' mde.txt); do echo "== $d"; lst "$F/MDE/$d"; for e in $(lst "$F/MDE/$d" | grep DIR | awk '{print $NF}'); do echo "== $d/$e"; lst "$F/MDE/$d/$e" | head -40; done; done > mde_tree.txt
+          lst $F/LIDAR/LIDAR_2017_ETRS89 > l2017.txt
+          for e in $(grep DIR l2017.txt | awk '{print $NF}'); do echo "== $e"; lst "$F/LIDAR/LIDAR_2017_ETRS89/$e" | head -30; done > l2017_tree.txt
+          wc -l *.txt
+      - name: Ortofoto verdadera urbana 2026 (Gobierno Vasco)
+        run: |
+          cd data/raw
+          W="https://www.geo.euskadi.eus/WMS_ORTOARGAZKIAK?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=ORTO_VERDADERA_URBANA_2026&STYLES=&CRS=EPSG:4258&FORMAT=image/jpeg"
+          LA0=43.252325; LA1=43.257836; LO0=-2.9463081; LO1=-2.935818
+          for i in 0 1; do for j in 0 1; do
+            a=$(python3 -c "print($LA0+($LA1-$LA0)*$j/2, $LO0+($LO1-$LO0)*$i/2, $LA0+($LA1-$LA0)*($j+1)/2, $LO0+($LO1-$LO0)*($i+1)/2, sep=',')")
+            curl -sfL -m 120 "$W&BBOX=$a&WIDTH=2048&HEIGHT=1470" -o "orto_${i}_${j}.jpg" && file "orto_${i}_${j}.jpg" || echo "falla orto $i $j"
+          done; done
       - name: Guardar
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
           git pull -q --rebase || true
-          git add data/raw/sondeo
-          git diff --cached --quiet || (git commit -m "Sondeo de servicios" && git push)
+          git add data/raw
+          git diff --cached --quiet || (git commit -m "Sondeo y ortofoto" && git push)
