@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<schema targetNamespace="http://inspire.ec.europa.eu/schemas/bu-core2d/4.0" xmlns="http://www.w3.org/2001/XMLSchema">
+<include schemaLocation="https://geo.bizkaia.eus/arcgisserverinspire/rest/services/Catastro/Buildings/MapServer/exts/InspireFeatureDownload/service?SERVICE=WFS&amp;VERSION=2.0.0&amp;OUTPUTFORMAT=text%2fxml%3b%20subtype%3dgml%2f3%2e2%2e1&amp;REQUEST=DescribeFeatureType&amp;TYPENAMES=ns:Building&amp;NAMESPACES=xmlns(ns,http%3a%2f%2finspire%2eec%2eeuropa%2eeu%2fschemas%2fbu%2dcore2d%2f4%2e0)&amp;"/>
+<import namespace="http://www.opengis.net/gml/3.2" schemaLocation="https://geo.bizkaia.eus/arcgisserverinspire/rest/services/Catastro/Buildings/MapServer/exts/InspireFeatureDownload/service?SERVICE=WFS&amp;VERSION=2.0.0&amp;OUTPUTFORMAT=text%2fxml%3b%20subtype%3dgml%2f3%2e2%2e1&amp;REQUEST=DescribeFeatureType&amp;TYPENAMES=ns:AbstractFeature&amp;NAMESPACES=xmlns(ns,http%3a%2f%2fwww%2eopengis%2enet%2fgml%2f3%2e2)&amp;"/>
+</schema>
