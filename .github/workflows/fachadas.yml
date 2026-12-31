@@ -1,0 +1,36 @@
+name: Fachadas fotográficas CC0 (ambientCG)
+on:
+  push:
+    paths: ['.github/workflows/fachadas.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  fachadas:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Descargar fachadas de ambientCG (CC0)
+        run: |
+          sudo apt-get install -y -qq imagemagick unzip >/dev/null
+          mkdir -p textures/fachadas /tmp/f
+          for q in facade building window bricks plaster shopfront; do
+            curl -sf "https://ambientcg.com/api/v2/full_json?type=Material&q=$q&limit=60&include=downloadData" -o /tmp/f/$q.json || echo "falla api $q"
+          done
+          cat /tmp/f/*.json | jq -r '.foundAssets[]?.assetId' | sort -u | grep -iE "^(Facade|Window|Bricks|Plaster|Shutter|Door|Tiles0(3|4)|PaintedPlaster)" | head -80 > /tmp/f/ids.txt
+          cat /tmp/f/ids.txt | tr '\n' ' '
+          while read id; do
+            [ -f "textures/fachadas/$id.jpg" ] && continue
+            curl -sfL "https://ambientcg.com/get?file=${id}_1K-JPG.zip" -o /tmp/f/z.zip || { echo "no $id"; continue; }
+            rm -rf /tmp/f/x && mkdir /tmp/f/x && unzip -q -o /tmp/f/z.zip -d /tmp/f/x || continue
+            c=$(ls /tmp/f/x/*Color.jpg 2>/dev/null | head -1); [ -n "$c" ] && convert "$c" -resize 1024x1024\> -quality 82 "textures/fachadas/$id.jpg" && echo "ok $id"
+          done < /tmp/f/ids.txt
+          ls textures/fachadas | wc -l
+          montage textures/fachadas/*.jpg -geometry 200x200+4+4 -label '%t' -pointsize 14 textures/fachadas/_muestrario.png || true
+      - name: Guardar
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git pull -q --rebase || true
+          git add textures/fachadas
+          git diff --cached --quiet || (git commit -m "Fachadas fotográficas CC0 de ambientCG" && git push)
