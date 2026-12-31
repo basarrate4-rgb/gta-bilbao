@@ -100,7 +100,7 @@ function buildMask(){MW=Math.ceil(WX/MC);MH=Math.ceil(WY/MC);const m=document.cr
 let TREES=null,ALB=null,NB=null,ORTOTEX=null,ORTOCL=[];
 /* texturas fotográficas CC0 (Poly Haven), en textures/ */
 const TEXIMG={};
-const loadTextures=()=>Promise.all(Object.entries({asph:'asphalt_02',leaf:'leafy_grass',pav:'brick_pavement_02',cob:'cobblestone_floor_01',brick:'red_brick_03',plas:'plaster_grey_04'}).map(([k,f])=>new Promise(r=>{const i=new Image();i.onload=()=>{TEXIMG[k]=i;r()};i.onerror=()=>r();i.src='textures/'+f+'.jpg'})));
+const loadTextures=()=>Promise.all(Object.entries({asph:'asphalt_02',leaf:'leafy_grass',pav:'brick_pavement_02',cob:'cobblestone_floor_01',brick:'red_brick_03',plas:'plaster_grey_04',bR:'fachadas/Bricks101',bO:'fachadas/Bricks105',bD:'fachadas/Bricks097',bW:'fachadas/Bricks060',pC:'fachadas/Plaster001',pW:'fachadas/Plaster003',pG:'fachadas/Plaster005'}).map(([k,f])=>new Promise(r=>{const i=new Image();i.onload=()=>{TEXIMG[k]=i;r()};i.onerror=()=>r();i.src='textures/'+f+'.jpg'})));
 const photoPat=(q,k,sc)=>{const i=TEXIMG[k];if(!i)return null;const p=q.createPattern(i,'repeat');if(p.setTransform&&window.DOMMatrix)p.setTransform(new DOMMatrix().scale(sc));return p};
 const GZ=[1220,410],inGZ=(x,y)=>Math.hypot(x-GZ[0],y-GZ[1])<420;
 /* plaza de Calixto Díez: triángulo entre Gordóniz, Labayru y el tramo peatonal de Calixto Díez, con jardineras curvas elevadas */
@@ -245,6 +245,37 @@ function buildCity(){
  const calSign=txtTex(512,80,(q)=>{q.fillStyle='#b12a2a';q.fillRect(0,0,512,80);q.fillStyle='#fff';q.font='italic 700 54px Georgia,serif';q.textAlign='center';q.fillText('CALIFORNIA',256,60)});
  const stripeT=txtTex(64,16,(q)=>{for(let i=0;i<8;i++){q.fillStyle=i%2?'#f2f0ea':'#1b1b1b';q.fillRect(i*8,0,8,16)}});
  const G22=[{c:[1236.1,178.4],f:7,st:'g22w',base:g22b,kind:'w'},{c:[1183.7,266.9],f:10,st:'zab',base:zabBase,kind:'t'}];
+ /* fachadas bilbaínas con pared fotográfica (ambientCG, CC0): ladrillo caravista o revoco reales y, encima, ventanas de aluminio con persiana, barandillas y miradores */
+ const bilbo=(o)=>hiTex(q=>{q.scale(2,2);let rs=o.seed||7;const rnd=()=>(rs=rs*16807%2147483647)/2147483647;
+  const wp=photoPat(q,o.wall,o.sc||.055);q.fillStyle=o.base||'#b8a48c';q.fillRect(0,0,512,256);if(wp){q.fillStyle=wp;q.fillRect(0,0,512,256)}
+  if(o.tint){q.save();q.globalCompositeOperation='multiply';q.fillStyle=o.tint;q.fillRect(0,0,512,256);q.restore()}
+  for(let fy=0;fy<2;fy++){const y=fy*128;
+   if(o.band){q.fillStyle=o.band;q.fillRect(0,y+118,512,10);q.fillStyle='rgba(0,0,0,.18)';q.fillRect(0,y+127,512,2)}
+   for(let bx=0;bx<4;bx++){const x=bx*128,bal=o.bal&&((bx+fy)%o.bal===0),mir=o.mir&&bx%2===1;
+    if(mir){/* mirador acristalado blanco */q.fillStyle='rgba(0,0,0,.28)';q.fillRect(x+14,y+12,104,104);q.fillStyle='#f1efe9';q.fillRect(x+16,y+10,100,104);
+     for(let i=0;i<4;i++){const gx=x+21+i*24;const g=q.createLinearGradient(0,y+16,0,y+80);g.addColorStop(0,'#9fb2bf');g.addColorStop(1,'#3e4a54');q.fillStyle=g;q.fillRect(gx,y+16,20,60);q.fillStyle='#e8e4da';q.fillRect(gx,y+16,20,8+rnd()*26)}
+     q.fillStyle='#dcd8cf';q.fillRect(x+16,y+80,100,34);q.fillStyle='rgba(0,0,0,.12)';for(let i=0;i<5;i++)q.fillRect(x+16,y+84+i*6,100,1);continue}
+    const wx=x+30,ww=68,wy=y+20,wh=bal?98:72;
+    q.fillStyle='rgba(0,0,0,.35)';q.fillRect(wx-3,wy-3,ww+6,wh+5);/* hueco */
+    const g=q.createLinearGradient(0,wy,0,wy+wh);g.addColorStop(0,'#a9bccb');g.addColorStop(.45,'#5d6b77');g.addColorStop(1,'#2c333a');q.fillStyle=g;q.fillRect(wx,wy,ww,wh);
+    if(rnd()<.1){q.fillStyle='rgba(255,214,140,.55)';q.fillRect(wx+3,wy+3,ww-6,wh-6)}
+    /* persiana enrollable bajada a distintas alturas */
+    const ph=(o.shut||'#e2dccf'),pd=Math.floor(rnd()*rnd()*wh*.85)+6;q.fillStyle=ph;q.fillRect(wx,wy,ww,pd);q.fillStyle='rgba(0,0,0,.13)';for(let i=wy+3;i<wy+pd;i+=3)q.fillRect(wx,i,ww,1);
+    q.fillStyle='rgba(0,0,0,.25)';q.fillRect(wx,wy+pd,ww,2);
+    /* marco de aluminio o madera */
+    q.strokeStyle=o.frame||'#efefeb';q.lineWidth=3;q.strokeRect(wx+1.5,wy+1.5,ww-3,wh-3);q.beginPath();q.moveTo(wx+ww/2,wy+pd);q.lineTo(wx+ww/2,wy+wh);q.stroke();
+    if(bal){/* balcón con barandilla de hierro */q.fillStyle='rgba(0,0,0,.3)';q.fillRect(x+18,y+116,92,5);q.fillStyle=o.slab||'#cfc8bb';q.fillRect(x+18,y+112,92,5);q.fillStyle=o.rail||'#24272b';q.fillRect(x+18,y+86,92,3);for(let i=x+20;i<x+110;i+=5)q.fillRect(i,y+88,1.6,25)}
+    else{/* alféizar de piedra y churrete de suciedad */q.fillStyle='#ddd6c8';q.fillRect(wx-5,wy+wh,ww+10,5);q.fillStyle='rgba(0,0,0,.22)';q.fillRect(wx-5,wy+wh+5,ww+10,2);const dg=q.createLinearGradient(0,wy+wh+7,0,wy+wh+40);dg.addColorStop(0,'rgba(40,35,30,.18)');dg.addColorStop(1,'rgba(40,35,30,0)');q.fillStyle=dg;q.fillRect(wx-2,wy+wh+7,ww+4,33)}}}
+  /* suciedad general hacia abajo */const gg=q.createLinearGradient(0,0,0,256);gg.addColorStop(0,'rgba(255,255,255,.03)');gg.addColorStop(1,'rgba(30,25,20,.10)');q.fillStyle=gg;q.fillRect(0,0,512,256)},1/48,1/21,1024,512);
+ facades.b1=bilbo({wall:'pC',tint:'#efcf9f',mir:1,frame:'#6b4a33',shut:'#cfc2a8',seed:3});        /* antes de 1945: revoco ocre con miradores */
+ facades.b2=bilbo({wall:'pC',tint:'#f2e2c8',mir:1,frame:'#f3f1ec',seed:5});                        /* antes de 1945: revoco crema */
+ facades.b3=bilbo({wall:'pC',tint:'#e9b49a',bal:2,frame:'#5d3f2d',seed:9});                         /* antes de 1945: revoco salmón con balcones */
+ facades.b4=bilbo({wall:'bR',sc:.06,band:'#bdb6aa',bal:3,seed:11});                                /* desarrollismo: ladrillo rojo con frentes de forjado */
+ facades.b5=bilbo({wall:'bO',sc:.06,band:'#c9c2b4',bal:4,seed:13});                                /* desarrollismo: ladrillo ocre */
+ facades.b6=bilbo({wall:'bD',sc:.06,band:'#a9a39a',seed:17,shut:'#d8d2c4'});                       /* desarrollismo: ladrillo oscuro */
+ facades.b7=bilbo({wall:'bO',sc:.06,bal:2,rail:'#f0f0ec',slab:'#e6e1d6',seed:19});                 /* años 80-90: ladrillo ocre con terrazas */
+ facades.b8=bilbo({wall:'pW',tint:'#fbfaf6',bal:2,rail:'#c9d3d8',frame:'#5b6066',shut:'#9aa0a6',seed:23}); /* reciente: revoco blanco */
+ facades.b9=bilbo({wall:'pG',tint:'#e3e1dc',band:'#9da3a8',frame:'#4e555c',shut:'#8d949b',seed:29});      /* reciente: revoco gris */
  facades.g22w=g22w;facades.zab=zabGlass;
  const g22At=(x,y)=>G22.find(s=>Math.hypot(x-s.c[0],y-s.c[1])<14);
  /* fachada exterior de un lado del polígono: centro, dirección y normal hacia fuera */
@@ -559,7 +590,7 @@ function buildCity(){
  for(const p of BL){if(!p.cat)continue;let hb=1e9,ht=-1e9;for(let i=0;i<p.p.length-2;i+=2){const e=HT(p.p[i],p.p[i+1]);hb=Math.min(hb,e);ht=Math.max(ht,e)}const base=hb-.5+(ht-hb),catTop=base+12+(p.cf-1)*10.5;
   let lr=lidRoof(p.p);if(lr&&(Math.abs(lr.T-catTop)>28||lr.T<base+6))lr=null;p.lr=lr;p.me.top=lr?Math.max(lr.T,base+12.5):catTop}
  /* fachada según la época y el uso del Catastro: anterior a 1945 revoco con miradores de madera, desarrollismo de ladrillo, años 80-90 y obra reciente */
- const eraStyle=(c,k)=>{if(c.u==='ind'||c.u==='off'||c.u==='pub')return ['ai1','nb','g47w'][k%3];const y=c.y;return y<1945?['c3','c1','cd3','c3'][k%4]:y<1980?['cd1','ai3','c2','brick2','cd1'][k%5]:y<2000?['ai2','cd2','o3','o2'][k%4]:['ai1','g47w','nb'][k%3]};
+ const eraStyle=(c,k)=>{if(c.u==='ind'||c.u==='off'||c.u==='pub')return ['b9','ai1','nb'][k%3];const y=c.y;return y<1945?['b1','b2','b3','b1'][k%4]:y<1980?['b4','b5','b6','b4','b5'][k%5]:y<2000?['b7','b5','b2'][k%3]:['b8','b9','b8'][k%3]};
  let k=0;for(const p of BL){if(p.k!=='b')continue;const pts=[];for(let i=0;i<p.p.length-2;i+=2)pts.push(new THREE.Vector2(p.p[i],-p.p[i+1]));if(pts.length<3)continue;
   let cxp=0,cyp=0;for(const v of pts){cxp+=v.x;cyp-=v.y}cxp/=pts.length;cyp/=pts.length;
   const ds=pts.map(v=>Math.hypot(v.x-cxp,-v.y-cyp)),rm=ds.reduce((a,b)=>a+b,0)/ds.length,sd=Math.sqrt(ds.reduce((a,b)=>a+(b-rm)**2,0)/ds.length);
