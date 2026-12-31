@@ -14,10 +14,10 @@ jobs:
         run: |
           sudo apt-get install -y -qq imagemagick unzip >/dev/null
           mkdir -p textures/fachadas /tmp/f
-          for q in facade building window bricks plaster shopfront; do
+          for q in plaster window shutter door facade concrete; do
             curl -sf "https://ambientcg.com/api/v2/full_json?type=Material&q=$q&limit=60&include=downloadData" -o /tmp/f/$q.json || echo "falla api $q"
           done
-          cat /tmp/f/*.json | jq -r '.foundAssets[]?.assetId' | sort -u | grep -iE "^(Facade|Window|Bricks|Plaster|Shutter|Door|Tiles0(3|4)|PaintedPlaster)" | head -80 > /tmp/f/ids.txt
+          cat /tmp/f/*.json | jq -r '.foundAssets[]?.assetId' | sort -u | grep -iE "^(Facade|Window|Bricks|Plaster|Shutter|Door|Tiles0(3|4)|PaintedPlaster)" | grep -viE "^(Bricks|Facade0(0[1-9]|1[0-7]))" > /tmp/f/ids.txt
           cat /tmp/f/ids.txt | tr '\n' ' '
           while read id; do
             [ -f "textures/fachadas/$id.jpg" ] && continue
