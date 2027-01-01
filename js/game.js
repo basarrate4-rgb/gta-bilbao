@@ -1382,13 +1382,43 @@ function streetKit(){const rr=(()=>{let s=4242;return()=>(s=s*16807%2147483647)/
   const cs=P.map(()=>CARTINT[Math.floor(rr()*CARTINT.length)]);for(const pt of parts){const im=new THREE.InstancedMesh(pt.g,pt.m,P.length);P.forEach((p,i)=>{Q.setFromAxisAngle(UP,-p[2]);M.compose(V.set(p[0],HT(p[0],p[1]),p[1]),Q,S).multiply(pt.l);im.setMatrixAt(i,M);im.setColorAt(i,TC.setRGB(...cs[i]))});im.castShadow=false;im.receiveShadow=true;im.userData.far=400;scene.add(im)}});
  console.log('cruces',X.length,'cebras',zeb.length,'semáforos',tl.length,'aparcados',park.reduce((a,b)=>a+b.length,0))}
 function tlTick(){if(!TLIGHT)return;const T=(performance.now()/1000)%40,st=[T<16?'g':T<19?'a':'r',T<20?'r':T<36?'g':T<39?'a':'r'];for(const ph of [0,1])for(const k of ['r','a','g'])TLIGHT.LM[ph+k].m.color.set(st[ph]===k?TLIGHT.cols[k]:'#2a2a2a')}
+/* Bilbobus: líneas reales de OpenStreetMap, marquesinas en cada parada y autobuses con su número que paran en ellas */
+let BUSES=[];
+function bilbobus(){if(!D.bus||!D.bus.length)return;const M=new THREE.Matrix4(),Q=new THREE.Quaternion(),V=new THREE.Vector3(),S=new THREE.Vector3(1,1,1),UP=new THREE.Vector3(0,1,0);
+ /* paradas (sin repetir) */
+ const st=[];for(const l of D.bus)for(const [x,y,n] of l.stops){let s=st.find(q=>Math.hypot(q.x-x,q.y-y)<14);if(!s){s={x,y,n,refs:new Set()};st.push(s)}s.refs.add(l.ref)}
+ for(const s of st){let best=null;if(walkable(cellAt(s.x,s.y)))best=[s.x,s.y];else for(let r=4;r<=28&&!best;r+=4)for(let k=0;k<12;k++){const a=k*Math.PI/6,x=s.x+Math.cos(a)*r,y=s.y+Math.sin(a)*r;if(walkable(cellAt(x,y))){best=[x,y];s.a=a;break}}if(best){s.x=best[0];s.y=best[1]}if(s.a===undefined)s.a=0}
+ const glass=new THREE.MeshLambertMaterial({color:'#bcd3dc',transparent:true,opacity:.35,side:THREE.DoubleSide}),frame=L('#3a3f44'),red=L('#d7262b');
+ const roofG=new THREE.BoxGeometry(12,.5,5),backG=new THREE.BoxGeometry(12,7,.2),postG=new THREE.BoxGeometry(.35,8,.35),signG=new THREE.BoxGeometry(2.4,3,.3),poleG=new THREE.CylinderGeometry(.18,.18,10,6);
+ const mk=(g,m,n)=>new THREE.InstancedMesh(g,m,n),roof=mk(roofG,frame,st.length),back=mk(backG,glass,st.length),post=mk(postG,frame,st.length*2),sign=mk(signG,red,st.length),pole=mk(poleG,frame,st.length);
+ st.forEach((s,i)=>{const g=HT(s.x,s.y),rot=-(s.a+Math.PI/2);Q.setFromAxisAngle(UP,rot);const c=Math.cos(rot),sn=Math.sin(rot),P=(dx,dy,dz)=>V.set(s.x+dx*c+dz*sn,g+dy,s.y-dx*sn+dz*c);
+  M.compose(P(0,8,0),Q,S);roof.setMatrixAt(i,M);M.compose(P(0,4,-2.3),Q,S);back.setMatrixAt(i,M);M.compose(P(-5.8,4,-2.3),Q,S);post.setMatrixAt(2*i,M);M.compose(P(5.8,4,-2.3),Q,S);post.setMatrixAt(2*i+1,M);M.compose(P(8.5,5,1.5),Q,S);pole.setMatrixAt(i,M);M.compose(P(8.5,9,1.5),Q,S);sign.setMatrixAt(i,M)});
+ for(const o of [roof,back,post,sign,pole]){o.userData.far=700;scene.add(o)}
+ /* autobuses */
+ const sg=new THREE.BoxGeometry(42,8.2,9),wg=new THREE.BoxGeometry(40,3.2,9.15),rg=new THREE.BoxGeometry(41,.8,8.6),whG=new THREE.CylinderGeometry(1.7,1.7,1.3,10);whG.rotateX(Math.PI/2);const wm=L('#151515'),win=L('#1d252c'),white=L('#f2f2f2');
+ for(const l of D.bus){const p=l.path,cum=[0];for(let i=2;i<p.length;i+=2)cum.push(cum[cum.length-1]+Math.hypot(p[i]-p[i-2],p[i+1]-p[i-1]));const Ltot=cum[cum.length-1];if(Ltot<300)continue;
+  const stopS=l.stops.map(([x,y])=>{let bd=1e9,bs=0;for(let i=0;i<p.length-2;i+=2){const ax=p[i],ay=p[i+1],dx=p[i+2]-ax,dy=p[i+3]-ay,ll=dx*dx+dy*dy||1,t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/ll)),d=Math.hypot(x-ax-dx*t,y-ay-dy*t);if(d<bd){bd=d;bs=cum[i/2]+t*Math.sqrt(ll)}}return bd<40?bs:-1}).filter(v=>v>=0).sort((a,b)=>a-b);
+  const g=new THREE.Group(),col=new THREE.Color(l.colour||'#d7262b'),add=(geo,m,x,y,z)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);g.add(o);return o};
+  add(sg,red,0,5.6,0);add(wg,win,0,7.4,0);add(rg,white,0,10.1,0);const stripe=add(new THREE.BoxGeometry(42.1,1,9.1),new THREE.MeshLambertMaterial({color:col}),0,3.2,0);
+  for(const [x,z] of [[-13,4.6],[-13,-4.6],[13,4.6],[13,-4.6]])add(whG,wm,x,1.7,z);
+  const cv=document.createElement('canvas');cv.width=256;cv.height=64;const q=cv.getContext('2d');q.fillStyle='#111';q.fillRect(0,0,256,64);q.fillStyle=l.colour||'#d7262b';q.fillRect(4,6,64,52);q.fillStyle='#fff';q.font='bold 34px sans-serif';q.textAlign='center';q.fillText(l.ref,36,45);q.fillStyle='#ffb000';q.font='bold 20px sans-serif';q.textAlign='left';const dest=(l.name.split(/[:\-–>]/).pop()||'').trim().slice(0,16);q.fillText(dest,76,40);
+  const tx=new THREE.CanvasTexture(cv),sm=new THREE.MeshBasicMaterial({map:tx});const sf=add(new THREE.PlaneGeometry(8.4,2.1),sm,21.05,8.2,0);sf.rotation.y=Math.PI/2;const ss=add(new THREE.PlaneGeometry(8.4,2.1),sm,-21.05,8.2,0);ss.rotation.y=-Math.PI/2;
+  g.visible=false;scene.add(g);BUSES.push({l,p,cum,L:Ltot,stopS,g,s:Math.random()*Ltot,v:0,wait:0,next:0})}
+ for(const b of BUSES){b.next=b.stopS.findIndex(v=>v>b.s);if(b.next<0)b.next=b.stopS.length}
+ console.log('Bilbobus: paradas',st.length,'autobuses',BUSES.length)}
+function busTick(dt){if(!BUSES.length)return;const o=P.car||P;for(const b of BUSES){
+  if(b.wait>0){b.wait-=dt;b.v=0}else{const tgt=b.next<b.stopS.length?b.stopS[b.next]:1e12,dist=tgt-b.s,vmax=dist<60?Math.max(8,dist*.9):34;b.v+=(vmax-b.v)*Math.min(1,dt*1.5);
+   let blocked=false;if(Math.hypot(o.x-b.x,o.y-b.y)<30){const f=(o.x-b.x)*Math.cos(b.a)+(o.y-b.y)*Math.sin(b.a);if(f>0&&f<30)blocked=true}if(blocked)b.v=0;b.s+=b.v*dt;if(b.s>=tgt-1){b.s=Math.min(b.s,tgt);b.wait=5;b.next++}if(b.s>=b.L){b.s=0;b.next=0}}
+  const cum=b.cum,p=b.p;let lo=0,hi=cum.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(cum[m]<=b.s)lo=m;else hi=m}const t=(b.s-cum[lo])/((cum[hi]-cum[lo])||1),ax=p[2*lo],ay=p[2*lo+1],bx=p[2*hi],by=p[2*hi+1];b.x=ax+(bx-ax)*t;b.y=ay+(by-ay)*t;const a=Math.atan2(by-ay,bx-ax);
+  if(b.a===undefined)b.a=a;let da=a-b.a;while(da>Math.PI)da-=2*Math.PI;while(da<-Math.PI)da+=2*Math.PI;b.a+=da*Math.min(1,dt*3);
+  const vis=Math.hypot(b.x-o.x,b.y-o.y)<1100;b.g.visible=vis;if(vis){b.g.position.set(b.x,HT(b.x,b.y),b.y);b.g.rotation.y=-b.a}}}
 function chunkAll(){const big=[];scene.traverse(o=>{if(o.isInstancedMesh&&!o.userData.ch&&o.count>200)big.push(o)});const m4=new THREE.Matrix4(),c4=new THREE.Color();
  for(const im of big){const G=new Map();for(let i=0;i<im.count;i++){im.getMatrixAt(i,m4);const e=m4.elements,k=Math.floor(e[12]/400)+'|'+Math.floor(e[14]/400);if(!G.has(k))G.set(k,[]);G.get(k).push(i)}
   const par=im.parent||scene;for(const ids of G.values()){const n=new THREE.InstancedMesh(im.geometry,im.material,ids.length);n.userData.ch=true;n.castShadow=im.castShadow;n.receiveShadow=im.receiveShadow;ids.forEach((i,j)=>{im.getMatrixAt(i,m4);n.setMatrixAt(j,m4);if(im.instanceColor){im.getColorAt(i,c4);n.setColorAt(j,c4)}});n.computeBoundingSphere();par.add(n);addCull(n,im.userData.far||750)}
   par.remove(im)}}
 function addCull(o,f){const g=o.geometry;if(!o.isInstancedMesh){g.computeBoundingSphere()}const bs=o.isInstancedMesh?o.boundingSphere:g.boundingSphere;if(bs)CULL.push({o,x:bs.center.x,z:bs.center.z,r:bs.radius,f})}
 let cullF=0;function cullTick(){if((cullF++)%15)return;const far=(scene.fog?scene.fog.far:1100)+60,cx=cam.position.x,cz=cam.position.z;for(const c of CULL)c.o.visible=Math.hypot(c.x-cx,c.z-cz)<(c.f||far)+c.r}
-function render(){const dt=Math.min(.05,CLK.getDelta());if(!ready){R3.render(scene,cam);return}cullTick();if(frame%10===0)tlTick();
+function render(){const dt=Math.min(.05,CLK.getDelta());if(!ready){R3.render(scene,cam);return}cullTick();if(frame%10===0)tlTick();busTick(dt);
  for(const c of cars){const ca=Math.cos(c.a),sa=Math.sin(c.a);c.mesh.position.set(c.x,HT(c.x,c.y),c.y);c.mesh.rotation.order='YZX';c.mesh.rotation.y=-c.a;c.mesh.rotation.z=Math.atan2(HT(c.x+ca*7,c.y+sa*7)-HT(c.x-ca*7,c.y-sa*7),14);c.mesh.rotation.x=-Math.atan2(HT(c.x-sa*3.5,c.y+ca*3.5)-HT(c.x+sa*3.5,c.y-ca*3.5),7);if(c.mesh.userData.crank){c.ph=(c.ph||0)+c.v*.22;c.mesh.userData.crank.rotation.z=-c.ph}if(c.cop){const on=Math.floor(frame/8)%2;c.mesh.userData.l[0].material=on?mRed:mDark;c.mesh.userData.l[1].material=on?mDark:mBlue}}
  for(const p of peds)syncPerson(p,false,dt);for(const m of MEDS)syncPerson(m,false,dt);
  const walking=Math.hypot(...input())>.1;if(walking&&!P.car)P.ph=(P.ph||0)+.25;syncPerson(P,true,dt);
@@ -1437,7 +1467,7 @@ function setup(data,saved){D=data;WX=D.W;WY=D.H;X0=D.X0||0;Y0=D.Y0||0;
  gTex.minFilter=THREE.LinearMipmapLinearFilter;const gm=new THREE.Mesh(tg,gmat);scene.add(gm);
  const og=new THREE.PlaneGeometry(9000,9000,180,180);og.rotateX(-Math.PI/2);og.translate(X0+WX/2,0,Y0+WY/2);{const pa=og.attributes.position;for(let i=0;i<pa.count;i++){const x=pa.getX(i),z=pa.getZ(i),inside=x>X0+60&&x<X0+WX-60&&z>Y0+60&&z<Y0+WY-60;pa.setY(i,inside?-60:HT(x,z)-1)}}og.computeVertexNormals();
  const out=new THREE.Mesh(og,L('#8f8a80'));scene.add(out);
- buildCity();try{streetKit()}catch(e){console.warn('streetKit',e)}try{chunkAll()}catch(e){console.warn('chunk',e)}buildGraph();
+ buildCity();try{streetKit()}catch(e){console.warn('streetKit',e)}try{bilbobus()}catch(e){console.warn('bilbobus',e)}try{chunkAll()}catch(e){console.warn('chunk',e)}buildGraph();
  const dol=D.paths.find(p=>p.n.startsWith('Dolores Ibarruri'));let sx=X0+WX/2,sy=Y0+WY/2;if(dol){const m=Math.floor(dol.p.length/4)*2;sx=dol.p[m];sy=dol.p[m+1]}
  const al=(D.pois||[]).find(p=>/^la alh[oó]ndiga$/i.test(p.n)),door=alhondiga(al?al.x:sx,al?al.y:sy);if(al&&door){sx=door[0];sy=door[1]}
  for(let r=4;r<300&&!walkable(cellAt(sx,sy));r+=4)sx+=r%8?r:-r;
@@ -1466,7 +1496,7 @@ function g3dStart(){if(!window.G3D||!G3D.start)return;const keep=new Set([P.mesh
   onFail:()=>console.warn('Google 3D: no se pudo cargar')})}
 /* LiDAR 2017 (Gobierno Vasco): altura sobre el suelo a 1 m, en cm (R byte alto, G bajo; B = edificio) */
 function loadLidar(){return Promise.all([fetch(ZF.lid+'.json').then(r=>r.ok?r.json():null),fetch(ZF.lid+'.png').then(r=>r.ok?r.blob():null)]).then(([m,b])=>{if(!m||!b)return null;return createImageBitmap(b,{colorSpaceConversion:'none',premultiplyAlpha:'none'}).then(im=>{const c=document.createElement('canvas');c.width=im.width;c.height=im.height;const q=c.getContext('2d',{willReadFrequently:true});q.drawImage(im,0,0);const d=q.getImageData(0,0,im.width,im.height).data,n=im.width*im.height,a=new Float32Array(n),bb=new Uint8Array(n);for(let i=0;i<n;i++){a[i]=(d[4*i]*256+d[4*i+1])/100;bb[i]=d[4*i+2]>127?1:0}return {GX:im.width,GY:im.height,cell:m.cell,a,b:bb}})}).catch(()=>null)}
-function start(saved){loop();try{document.getElementById('street').textContent=BARRIO;hintEl.textContent='Cargando '+BARRIO+' en 3D…';document.querySelector('.fmtitle').textContent='Mapa de '+BARRIO;const zb=document.getElementById('zona');if(zb)zb.hidden=true;}catch(e){}Promise.all([fetch(ZF.map).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}),loadModels(),loadTextures(),fetch(ZF.cat).then(r=>r.ok?r.json():null).catch(()=>null),loadLidar(),fetch(ZF.arb).then(r=>r.ok?r.json():null).catch(()=>null)]).then(([d,,,cat,li,arb])=>{if(cat)d.cat=cat.b;d.lid=li;if(arb)d.arb=arb.t;setup(d,saved)}).catch(()=>{hintEl.textContent='No se ha podido cargar el mapa. Vuelve a abrir la página.'})}
+function start(saved){loop();try{document.getElementById('street').textContent=BARRIO;hintEl.textContent='Cargando '+BARRIO+' en 3D…';document.querySelector('.fmtitle').textContent='Mapa de '+BARRIO;const zb=document.getElementById('zona');if(zb)zb.hidden=true;}catch(e){}Promise.all([fetch(ZF.map).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}),loadModels(),loadTextures(),fetch(ZF.cat).then(r=>r.ok?r.json():null).catch(()=>null),loadLidar(),fetch(ZF.arb).then(r=>r.ok?r.json():null).catch(()=>null),fetch('data/bilbobus.json').then(r=>r.ok?r.json():null).catch(()=>null)]).then(([d,,,cat,li,arb,bus])=>{if(cat)d.cat=cat.b;d.lid=li;if(arb)d.arb=arb.t;if(bus&&ZONE==='bilbao')d.bus=bus.lines;setup(d,saved)}).catch(()=>{hintEl.textContent='No se ha podido cargar el mapa. Vuelve a abrir la página.'})}
 window.claude?.hot?.snapshot?.(()=>({x:(P.car||P).x,y:(P.car||P).y,stars}));
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 }
