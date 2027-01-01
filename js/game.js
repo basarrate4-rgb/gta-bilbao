@@ -485,7 +485,7 @@ function buildCity(){
       for(let k=-1;k<=1;k++){const sb=new THREE.Mesh(new THREE.IcosahedronGeometry(2.2,0),shrub);sb.position.set(x+Math.cos(a)*k*8,g+4,y+Math.sin(a)*k*8);scene.add(sb)}
       const tr=new THREE.Mesh(new THREE.CylinderGeometry(.25,.35,9,6),trunkM);tr.position.set(x,g+7,y);scene.add(tr);const cr=new THREE.Mesh(new THREE.IcosahedronGeometry(3.4,0),crownM);cr.position.set(x,g+12,y);scene.add(cr)})}
     else along(S,40,(x,y,a)=>{if(autDist(x,y)<r.w/2+1||inB(x,y))return;const g=HT(x,y);const tr=new THREE.Mesh(new THREE.CylinderGeometry(.35,.5,10,6),trunkM);tr.position.set(x,g+5,y);scene.add(tr);const cr=new THREE.Mesh(new THREE.IcosahedronGeometry(5,0),crownM);cr.position.set(x,g+12,y);scene.add(cr);
-      const gz=/Gordoniz/.test(r.n);if((bins++)%(gz?3:5)===2)for(let k=0;k<(gz?5:3);k++){const bx2=x+Math.cos(a)*(8+k*4.8),by2=y+Math.sin(a)*(8+k*4.8);if(inB(bx2,by2))continue;let b;if(gz&&k===4){b=new THREE.Mesh(new THREE.SphereGeometry(2.6,12,8,0,Math.PI*2,0,Math.PI/2),L('#2f8a4a'));b.position.set(bx2,g,by2)}else{b=new THREE.Mesh(new THREE.BoxGeometry(4.2,4.4,3.4),L((gz?['#4a4f55','#e6b422','#2b5fb8','#7a5232']:['#2f6b3a','#6f7378','#e6b422'])[k]));b.position.set(bx2,g+2.2,by2)}b.rotation.y=-a;scene.add(b)}
+      const gz=/Gordoniz/.test(r.n);if(false)for(let k=0;k<(gz?5:3);k++){const bx2=x+Math.cos(a)*(8+k*4.8),by2=y+Math.sin(a)*(8+k*4.8);if(inB(bx2,by2))continue;let b;if(gz&&k===4){b=new THREE.Mesh(new THREE.SphereGeometry(2.6,12,8,0,Math.PI*2,0,Math.PI/2),L('#2f8a4a'));b.position.set(bx2,g,by2)}else{b=new THREE.Mesh(new THREE.BoxGeometry(4.2,4.4,3.4),L((gz?['#4a4f55','#e6b422','#2b5fb8','#7a5232']:['#2f6b3a','#6f7378','#e6b422'])[k]));b.position.set(bx2,g+2.2,by2)}b.rotation.y=-a;scene.add(b)}
       if(false&&!inB(x+Math.cos(a)*20,y+Math.sin(a)*20)){const grp=new THREE.Group(),dk=L('#2b2f33');const rf=new THREE.Mesh(new THREE.BoxGeometry(14,.5,4.6),dk);rf.position.y=9.2;grp.add(rf);
        for(const px of [-6,6]){const p=new THREE.Mesh(new THREE.BoxGeometry(.4,9,.4),dk);p.position.set(px,4.5,-1.6);grp.add(p)}const gl=new THREE.Mesh(new THREE.BoxGeometry(12,6.5,.2),new THREE.MeshLambertMaterial({color:'#bcd3df',transparent:true,opacity:.35}));gl.position.set(0,4.6,-1.7);grp.add(gl);
        const bd=new THREE.Mesh(new THREE.BoxGeometry(12,1,.25),L('#c8202f'));bd.position.set(0,2.6,-1.6);grp.add(bd);grp.position.set(x+Math.cos(a)*20,g,y+Math.sin(a)*20);grp.rotation.y=-a;scene.add(grp)}})}}}
@@ -667,7 +667,7 @@ function buildCity(){
  for(const r of D.roads)if(r.w>=26)along(rpts(r),64,r.w/2+5,(x,y)=>{if(walkable(cellAt(x,y))&&tp.length<2600)tp.push([x,y,.9+wr()*.35])},0);
  /* filas de contenedores en el cordón de aparcamiento */
  const bins=[];
- for(const r of D.roads)if(r.w>=24)along(rpts(r),150,r.w/2-4,(x,y,a)=>{if(wr()<.55)return;const n=3+(wr()*3|0);
+ if(false)for(const r of D.roads)if(r.w>=24)along(rpts(r),150,r.w/2-4,(x,y,a)=>{if(wr()<.55)return;const n=3+(wr()*3|0);
   for(let j=0;j<n;j++){const d=(j-(n-1)/2)*7,bx=x+Math.cos(a)*d,by=y+Math.sin(a)*d;if(cellAt(bx,by)===1)bins.push([bx,by,a,j])}},75);
  {const body=new THREE.InstancedMesh(new THREE.BoxGeometry(6.4,5.2,5),L('#ffffff'),bins.length),lid=new THREE.InstancedMesh(new THREE.BoxGeometry(6.8,.7,5.4),L('#ffffff'),bins.length);
   const bc=['#2f6b3f','#2a2d30','#2f6b3f','#2a2d30','#3b3f44'],lc=['#2f6b3f','#d9b21e','#2f6b3f','#3a6fc2','#7a5a3a'],C=new THREE.Color();
