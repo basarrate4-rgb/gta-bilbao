@@ -269,6 +269,22 @@ function buildCity(){
     if(bal){/* balcón con barandilla de hierro */q.fillStyle='rgba(0,0,0,.3)';q.fillRect(x+18,y+116,92,5);q.fillStyle=o.slab||'#cfc8bb';q.fillRect(x+18,y+112,92,5);q.fillStyle=o.rail||'#24272b';q.fillRect(x+18,y+86,92,3);for(let i=x+20;i<x+110;i+=5)q.fillRect(i,y+88,1.6,25)}
     else{/* alféizar de piedra y churrete de suciedad */q.fillStyle='#ddd6c8';q.fillRect(wx-5,wy+wh,ww+10,5);q.fillStyle='rgba(0,0,0,.22)';q.fillRect(wx-5,wy+wh+5,ww+10,2);const dg=q.createLinearGradient(0,wy+wh+7,0,wy+wh+40);dg.addColorStop(0,'rgba(40,35,30,.18)');dg.addColorStop(1,'rgba(40,35,30,0)');q.fillStyle=dg;q.fillRect(wx-2,wy+wh+7,ww+4,33)}}}
   /* suciedad general hacia abajo */const gg=q.createLinearGradient(0,0,0,256);gg.addColorStop(0,'rgba(255,255,255,.03)');gg.addColorStop(1,'rgba(30,25,20,.10)');q.fillStyle=gg;q.fillRect(0,0,512,256)},1/48,1/21,1024,512);
+ /* muro cortina de la Torre Iberdrola: vidrio verde azulado con montantes finos y reflejos del cielo */
+ facades.glass=hiTex(q=>{q.scale(2,2);const g=q.createLinearGradient(0,0,512,256);g.addColorStop(0,'#7fa2b0');g.addColorStop(.5,'#4d6b78');g.addColorStop(1,'#8fb0bc');q.fillStyle=g;q.fillRect(0,0,512,256);
+  for(let i=0;i<12;i++){const x=Math.random()*512;q.fillStyle='rgba(200,225,235,'+(0.05+Math.random()*.08)+')';q.fillRect(x,0,20+Math.random()*60,256)}
+  q.fillStyle='rgba(20,30,36,.55)';for(let x=0;x<512;x+=21.33)q.fillRect(x,0,1.6,256);q.fillStyle='rgba(210,220,225,.5)';for(let y=0;y<256;y+=64){q.fillRect(0,y,512,2.5)}},1/48,1/21,1024,512);
+ facades.glass=new THREE.MeshPhongMaterial({map:facades.glass.map,shininess:80,specular:new THREE.Color(0x8899aa)});
+ /* Universidad Literaria de Deusto: sillería clara, ventanas altas con recercado de piedra, imposta y cornisa */
+ facades.lit=hiTex(q=>{q.scale(2,2);const wp=photoPat(q,'pC',.055);q.fillStyle='#e6dcc6';q.fillRect(0,0,512,256);if(wp){q.fillStyle=wp;q.fillRect(0,0,512,256)}q.save();q.globalCompositeOperation='multiply';q.fillStyle='#efe3c9';q.fillRect(0,0,512,256);q.restore();
+  q.fillStyle='rgba(120,100,70,.18)';for(let y=0;y<256;y+=16)q.fillRect(0,y,512,1);
+  for(let fy=0;fy<2;fy++)for(let bx=0;bx<4;bx++){const x=bx*128+40,y=fy*128+16;q.fillStyle='#d8ccb2';q.fillRect(x-8,y-8,64,98);q.fillStyle='rgba(0,0,0,.35)';q.fillRect(x-2,y-2,52,86);const g=q.createLinearGradient(0,y,0,y+84);g.addColorStop(0,'#8ea2ad');g.addColorStop(1,'#2d353b');q.fillStyle=g;q.fillRect(x,y,48,82);
+   q.strokeStyle='#f4efe4';q.lineWidth=3;q.strokeRect(x+1.5,y+1.5,45,79);q.beginPath();q.moveTo(x+24,y);q.lineTo(x+24,y+82);q.moveTo(x,y+30);q.lineTo(x+48,y+30);q.stroke();
+   q.fillStyle='#cfc2a6';q.fillRect(x-12,y-16,72,8);q.fillStyle='#d9ceb6';q.fillRect(x-10,y+90,68,6)}
+  q.fillStyle='#d2c6ab';q.fillRect(0,120,512,8);q.fillStyle='rgba(0,0,0,.15)';q.fillRect(0,128,512,3)},1/48,1/21,1024,512);
+ /* bajos: vidrio hasta el suelo en la torre; almohadillado con arcos de medio punto en la universidad */
+ var LMB={glass:null,lit:null};LMB.glass=facades.glass;
+ LMB.lit=hiTex(q=>{q.scale(2,2);q.fillStyle='#d9ceb4';q.fillRect(0,0,512,256);q.fillStyle='rgba(90,75,50,.35)';for(let y=0;y<256;y+=22)q.fillRect(0,y,512,2);for(let y=0;y<256;y+=44)for(let x=0;x<512;x+=64)q.fillRect(x+(y%88?32:0),y,2,22);
+  for(let bx=0;bx<4;bx++){const cx=bx*128+64;q.fillStyle='#e8dfcb';q.beginPath();q.moveTo(cx-38,256);q.lineTo(cx-38,110);q.arc(cx,110,38,Math.PI,0);q.lineTo(cx+38,256);q.fill();q.fillStyle='#2f3438';q.beginPath();q.moveTo(cx-30,256);q.lineTo(cx-30,112);q.arc(cx,112,30,Math.PI,0);q.lineTo(cx+30,256);q.fill();q.strokeStyle='#f1ece1';q.lineWidth=3;q.beginPath();q.moveTo(cx,82);q.lineTo(cx,256);q.moveTo(cx-30,150);q.lineTo(cx+30,150);q.stroke()}},1/48,1/12,1024,512);
  facades.b1=bilbo({wall:'pC',tint:'#efcf9f',mir:1,frame:'#6b4a33',shut:'#cfc2a8',seed:3});        /* antes de 1945: revoco ocre con miradores */
  facades.b2=bilbo({wall:'pC',tint:'#f2e2c8',mir:1,frame:'#f3f1ec',seed:5});                        /* antes de 1945: revoco crema */
  facades.b3=bilbo({wall:'pC',tint:'#e9b49a',bal:2,frame:'#5d3f2d',seed:9});                         /* antes de 1945: revoco salmón con balcones */
@@ -590,9 +606,11 @@ function buildCity(){
   if(!parts.length||special){BL.push(parts.length?Object.assign({},p,{cf:Math.max(...parts.map(c=>c.f))}):p);continue}
   for(const c of parts)BL.push({k:'b',p:c.p,cf:c.f,cat:1,u:c.u,sib:parts,me:c})}
  /* cota real de cada portal: LiDAR si cuadra con las plantas del Catastro; si no (edificio posterior a 2017), las plantas */
- for(const p of BL){if(!p.cat)continue;let hb=1e9,ht=-1e9;for(let i=0;i<p.p.length-2;i+=2){const e=HT(p.p[i],p.p[i+1]);hb=Math.min(hb,e);ht=Math.max(ht,e)}const base=hb-.5+(ht-hb),catTop=base+12+(p.cf-1)*10.5;
+ for(const p of BL){if(!p.cat)continue;let hb=1e9,ht=-1e9;const EV=[];for(let i=0;i<p.p.length-2;i+=2){const e=HT(p.p[i],p.p[i+1]);EV.push(e);hb=Math.min(hb,e);ht=Math.max(ht,e)}if(EV.length>12&&ht-hb>14){EV.sort((a,b)=>a-b);ht=EV[Math.floor(EV.length*.7)]}const base=hb-.5+(ht-hb),catTop=base+12+(p.cf-1)*10.5;
   let lr=lidRoof(p.p);if(lr&&(Math.abs(lr.T-catTop)>28||lr.T<base+6))lr=null;p.lr=lr;p.me.top=lr?Math.max(lr.T,base+12.5):catTop}
  /* fachada según la época y el uso del Catastro: anterior a 1945 revoco con miradores de madera, desarrollismo de ladrillo, años 80-90 y obra reciente */
+ /* edificios singulares con fachada propia: Torre Iberdrola (muro cortina de vidrio) y Universidad Literaria de Deusto (piedra) */
+ const LMK=[{x:2196,y:-3893,r:70,st:'glass'},{x:2491,y:-4994,r:240,st:'lit'}],lmAt=(x,y)=>{for(const l of LMK)if(Math.hypot(x-l.x,y-l.y)<l.r)return l.st;return null};
  const eraStyle=(c,k)=>{if(c.u==='ind'||c.u==='off'||c.u==='pub')return ['b9','ai1','nb'][k%3];const y=c.y;return y<1945?['b1','b2','b3','b1'][k%4]:y<1980?['b4','b5','b6','b4','b5'][k%5]:y<2000?['b7','b5','b2'][k%3]:['b8','b9','b8'][k%3]};
  let k=0;for(const p of BL){if(p.k!=='b')continue;const pts=[];for(let i=0;i<p.p.length-2;i+=2)pts.push(new THREE.Vector2(p.p[i],-p.p[i+1]));if(pts.length<3)continue;
   let cxp=0,cyp=0;for(const v of pts){cxp+=v.x;cyp-=v.y}cxp/=pts.length;cyp/=pts.length;
@@ -601,15 +619,16 @@ function buildCity(){
   if(AMZ&&Math.hypot(cxp-1629,cyp-1665)<30){obra(p.p);k++;continue}
   const isAl=!p.cat&&(()=>{const al=(D.pois||[]).find(q=>/^la alh[oó]ndiga$/i.test(q.n));if(!al)return false;for(let i=0;i<p.p.length-2;i+=2){const ax=p.p[i],ay=p.p[i+1],dx=p.p[i+2]-ax,dy=p.p[i+3]-ay,l2=dx*dx+dy*dy||1,t=Math.max(0,Math.min(1,((al.x-ax)*dx+(al.y-ay)*dy)/l2));if(Math.hypot(al.x-ax-dx*t,al.y-ay-dy*t)<12)return true}return false})();
   const sp=p.cat?null:g22At(cxp,cyp),near=AMZ&&!p.cat&&!sp&&Math.hypot(cxp-pc[0],cyp-pc[1])<500,floors=sp?sp.f:isAl?10:p.cf?(near?Math.max(2,p.cf-3):p.cf):near?9+((k*7)%5):inAI(cxp,cyp)&&k%3===1?3:6+((k*3)%3),H0=12;let h=H0+(floors-1)*10.5;
-  const style=sp?sp.st:isAl?'alh':near?'t0':inAI(cxp,cyp)?['ai1','ai2','ai3'][k%3]:inCD(cxp,cyp)?['cd1','cd2','cd1','cd3'][k%4]:inGZ(cxp,cyp)?['c1','c2','c3','c1','c2','c3','c2'][k%7]:p.me&&p.me.y?eraStyle(p.me,k):['o1','o2','o1','o3','o1'][k%5],roof=(near||sp)?flat[k%flat.length]:tiles[k%tiles.length];
-  let hb=1e9,ht=-1e9;for(const v of pts){const e=HT(v.x,-v.y);hb=Math.min(hb,e);ht=Math.max(ht,e)}const ex=ht-hb;if(p.me&&p.me.top)h=Math.max(H0+.5,p.me.top-(hb-.5+ex));
-  const shp=new THREE.Shape(pts),g0=new THREE.ExtrudeGeometry(shp,{depth:H0+ex,bevelEnabled:false});g0.rotateX(-Math.PI/2);g0.translate(0,hb-.5,0);const classic=!sp&&!isAl&&!near,baseM=sp&&sp.base?sp.base:near&&!isAl?portico:inAI(cxp,cyp)?aiShops[k%2]:inCD(cxp,cyp)?cdShops[k%3]:inGZ(cxp,cyp)?gzShops[k%4]:shops[k%shops.length];
+  const lm=lmAt(cxp,cyp),style=lm?lm:sp?sp.st:isAl?'alh':near?'t0':inAI(cxp,cyp)?['ai1','ai2','ai3'][k%3]:inCD(cxp,cyp)?['cd1','cd2','cd1','cd3'][k%4]:inGZ(cxp,cyp)?['c1','c2','c3','c1','c2','c3','c2'][k%7]:p.me&&p.me.y?eraStyle(p.me,k):['o1','o2','o1','o3','o1'][k%5],roof=(near||sp)?flat[k%flat.length]:tiles[k%tiles.length];
+  let hb=1e9,ht=-1e9;const EV=[];for(const v of pts){const e=HT(v.x,-v.y);EV.push(e);hb=Math.min(hb,e);ht=Math.max(ht,e)}if(EV.length>12&&ht-hb>14){EV.sort((a,b)=>a-b);ht=EV[Math.floor(EV.length*.7)]}const ex=ht-hb;if(p.me&&p.me.top)h=Math.max(H0+.5,p.me.top-(hb-.5+ex));
+  const shp=new THREE.Shape(pts),g0=new THREE.ExtrudeGeometry(shp,{depth:H0+ex,bevelEnabled:false});g0.rotateX(-Math.PI/2);g0.translate(0,hb-.5,0);const classic=!sp&&!isAl&&!near,baseM=lm?LMB[lm]:sp&&sp.base?sp.base:near&&!isAl?portico:inAI(cxp,cyp)?aiShops[k%2]:inCD(cxp,cyp)?cdShops[k%3]:inGZ(cxp,cyp)?gzShops[k%4]:shops[k%shops.length];
   const nbAt=e=>{if(!p.sib)return null;const mx=e.ax+e.ux*e.l/2+e.nx*1.5,my=e.ay+e.uy*e.l/2+e.ny*1.5;for(const o of p.sib)if(o!==p.me&&inPoly(mx,my,o.p))return o;return null};
   if(classic){mbPush(h-H0>2?roof:ORTO,caps(g0),cxp,cyp);mbPush(baseM,wallGeo(p.p,0,H0,'base',nbAt),cxp,cyp);
    if(p.sib){const P=[],N=[],U=[],own=hb-.5+ex+h;for(let i=0;i<p.p.length-2;i+=2){const e=edgeOut(p.p,i);if(e.l<1.5)continue;const o=nbAt(e);if(!o)continue;const oh=o.top||0;if(oh>=own-.5)continue;
      const gl=Math.min(HT(e.ax+e.nx*3,e.ay+e.ny*3),HT(e.ax+e.ux*e.l+e.nx*3,e.ay+e.uy*e.l+e.ny*3))-.5,y0=Math.max(hb-.5,oh),y1=own,bx=e.ax+e.ux*e.l,by=e.ay+e.uy*e.l;
      P.push(e.ax,y0,e.ay, bx,y0,by, bx,y1,by, e.ax,y0,e.ay, bx,y1,by, e.ax,y1,e.ay);for(let q=0;q<6;q++)N.push(e.nx,0,e.ny);U.push(0,0,e.l/40,0,e.l/40,(y1-y0)/40,0,0,e.l/40,(y1-y0)/40,0,(y1-y0)/40)}
     if(P.length){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));mbPush(MEDI,g,cxp,cyp)}}}else scene.add(new THREE.Mesh(g0,[roof,baseM]));
+  if(lm==='lit'){h=H0+3*11.5;if(p.me)p.me.top=hb-.5+ex+h;p.lr=null}
   const g1=new THREE.ExtrudeGeometry(shp,{depth:h-H0,bevelEnabled:false});g1.rotateX(-Math.PI/2);g1.translate(0,H0+ex+hb-.5,0);if(classic){if(p.lr&&p.lr.pitched){const rg=roofMesh(p.lr,p.p,nbAt);if(rg)mbPush(ORTO,rg,cxp,cyp)}if(h-H0>2){mbPush(ORTO,caps(g1),cxp,cyp);mbPush(facades[style],wallGeo(p.p,hb-.5+ex+h,H0,'fac',nbAt),cxp,cyp)}}else scene.add(new THREE.Mesh(g1,[roof,facades[style]]));if(isAl)ALB={hb,ex,h};if(sp)(sp.kind==='w'||sp.kind==='t'?g22Extra:sp.kind==='c11'||sp.kind==='curv'?casExtra:g47Extra)(sp,p.p,hb,ex,h,H0);
   if(near&&!isAl){const yTop=hb-.5+H0+ex,yRoof=hb-.5+ex+h,pgeo=boxUV(22,Math.max(4,yRoof-yTop-3),2.6),pm=[];
    for(let i=0;i<p.p.length-2;i+=2){const ax=p.p[i],ay=p.p[i+1],dx=p.p[i+2]-ax,dy=p.p[i+3]-ay,Ll=Math.hypot(dx,dy);if(Ll<14)continue;const ux=dx/Ll,uy=dy/Ll,ang=Math.atan2(uy,ux);let nx=-uy,ny=ux;if(inPoly(ax+dx/2+nx*2,ay+dy/2+ny*2,p.p)){nx=-nx;ny=-ny}
@@ -1360,7 +1379,10 @@ function render(){const dt=Math.min(.05,CLK.getDelta());if(!ready){R3.render(sce
 function loop(){if(ready&&!mapOpen)update();if(mapOpen)drawFull();else{render();if(ready&&frame%2===0)drawMini()}requestAnimationFrame(loop)}
 
 /* ---------- arranque ---------- */
-function setup(data,saved){D=data;WX=D.W;WY=D.H;X0=D.X0||0;Y0=D.Y0||0;NX=i=>D.nodes[2*i];NY=i=>D.nodes[2*i+1];if(D.ele){const e=D.ele,vv=e.v.map(x=>x*(e.u||1));EL={GX:e.GX,GY:e.GY,v:vv,b:Math.min(...vv),s:D.S||3.5}}
+function setup(data,saved){D=data;WX=D.W;WY=D.H;X0=D.X0||0;Y0=D.Y0||0;
+ /* edificios del Catastro que no están en OpenStreetMap: se añaden también */
+ if(D.cat){const G=new Map(),kk=(x,y)=>Math.floor(x/150)+'|'+Math.floor(y/150);for(const p of D.polys){if(p.k!=='b')continue;let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(let i=0;i<p.p.length;i+=2){x0=Math.min(x0,p.p[i]);x1=Math.max(x1,p.p[i]);y0=Math.min(y0,p.p[i+1]);y1=Math.max(y1,p.p[i+1])}for(let gx=Math.floor(x0/150);gx<=Math.floor(x1/150);gx++)for(let gy=Math.floor(y0/150);gy<=Math.floor(y1/150);gy++){const k=gx+'|'+gy;if(!G.has(k))G.set(k,[]);G.get(k).push(p)}}
+  let add=0;for(const c of D.cat){if(!(c.f>0)||c.p.length<8)continue;let cx=0,cy=0;const n=c.p.length/2;for(let i=0;i<c.p.length;i+=2){cx+=c.p[i];cy+=c.p[i+1]}cx/=n;cy/=n;if(cx<X0||cy<Y0||cx>X0+WX||cy>Y0+WY)continue;if(!(G.get(kk(cx,cy))||[]).some(p=>inPoly(cx,cy,p.p))){D.polys.push({k:'b',p:c.p});add++}}console.log('Catastro añadidos',add)}NX=i=>D.nodes[2*i];NY=i=>D.nodes[2*i+1];if(D.ele){const e=D.ele,vv=e.v.map(x=>x*(e.u||1));EL={GX:e.GX,GY:e.GY,v:vv,b:Math.min(...vv),s:D.S||3.5}}
  buildMask();buildGround();gTex=new THREE.CanvasTexture(gc);gTex.anisotropy=R3.capabilities.getMaxAnisotropy();
  const tg=new THREE.PlaneGeometry(WX,WY,Math.ceil(WX/24),Math.ceil(WY/24));tg.rotateX(-Math.PI/2);tg.translate(X0+WX/2,0,Y0+WY/2);{const pa=tg.attributes.position;for(let i=0;i<pa.count;i++)pa.setY(i,HT(pa.getX(i),pa.getZ(i)))}tg.computeVertexNormals();
  const gmat=new THREE.MeshLambertMaterial({map:gTex});
