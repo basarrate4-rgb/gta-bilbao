@@ -1,0 +1,31 @@
+name: Mapillary (fotos de calle CC BY-SA 4.0)
+on:
+  push:
+    paths: ['.github/workflows/mapillary.yml','tools/mapillary.py']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  fotos:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Listar fotos de Ametzola
+        env:
+          MLY: ${{ secrets.MAPILLARY_TOKEN }}
+        run: |
+          if [ -z "$MLY" ]; then echo "FALTA EL SECRETO MAPILLARY_TOKEN"; exit 1; fi
+          mkdir -p data/raw/mapillary
+          F="id,captured_at,compass_angle,computed_compass_angle,geometry,computed_geometry,camera_type,is_pano,camera_parameters,width,height,creator,sequence"
+          curl -sf -G "https://graph.mapillary.com/images" --data-urlencode "access_token=$MLY" --data-urlencode "fields=$F" --data-urlencode "bbox=-2.9465,43.2522,-2.9357,43.2579" --data-urlencode "limit=2000" -o data/raw/mapillary/ametzola.json || { echo "FALLO API"; exit 1; }
+          python3 -c "
+          import json,collections;d=json.load(open('data/raw/mapillary/ametzola.json'))['data']
+          print('fotos',len(d));print(collections.Counter(x.get('camera_type') for x in d));print(collections.Counter(str(x.get('captured_at',0))[:4] for x in d))
+          import datetime;print(collections.Counter(datetime.datetime.utcfromtimestamp(x['captured_at']/1000).year for x in d if x.get('captured_at')))"
+      - name: Guardar
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git pull -q --rebase || true
+          git add data/raw/mapillary
+          git diff --cached --quiet || (git commit -m "Mapillary: listado de fotos de Ametzola" && git push)
