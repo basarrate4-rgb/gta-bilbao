@@ -22,6 +22,27 @@ jobs:
           import json,collections;d=json.load(open('data/raw/mapillary/ametzola.json'))['data']
           print('fotos',len(d));print(collections.Counter(x.get('camera_type') for x in d));print(collections.Counter(str(x.get('captured_at',0))[:4] for x in d))
           import datetime;print(collections.Counter(datetime.datetime.utcfromtimestamp(x['captured_at']/1000).year for x in d if x.get('captured_at')))"
+      - name: Cobertura en todo el mapa
+        env:
+          MLY: ${{ secrets.MAPILLARY_TOKEN }}
+        run: |
+          python3 - <<'P'
+          import os,json,urllib.request,urllib.parse
+          T=os.environ['MLY'];out=[]
+          lo0,la0,lo1,la1=-2.962,43.2523,-2.9225,43.2763
+          n=8;m=6
+          for i in range(n):
+            for j in range(m):
+              a=lo0+(lo1-lo0)*i/n;b=la0+(la1-la0)*j/m;c=lo0+(lo1-lo0)*(i+1)/n;d=la0+(la1-la0)*(j+1)/m
+              q=urllib.parse.urlencode({'access_token':T,'fields':'id,captured_at,computed_compass_angle,computed_geometry,geometry,camera_type,is_pano,sequence','bbox':f'{a},{b},{c},{d}','limit':2000})
+              try:
+                r=json.load(urllib.request.urlopen('https://graph.mapillary.com/images?'+q,timeout=60))['data']
+              except Exception as e:
+                r=[];print('fallo',i,j,e)
+              out+=r;print(i,j,len(r))
+          json.dump({'data':out},open('data/raw/mapillary/bilbao.json','w'))
+          print('total',len(out))
+          P
       - name: Guardar
         run: |
           git config user.name "github-actions[bot]"
