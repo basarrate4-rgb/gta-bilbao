@@ -1,7 +1,7 @@
 name: Mapillary (fotos de calle CC BY-SA 4.0)
 on:
   push:
-    paths: ['.github/workflows/mapillary.yml','tools/mapillary.py']
+    paths: ['.github/workflows/mapillary.yml','tools/mapillary.py','tools/mly_sample.txt']
   workflow_dispatch:
 permissions:
   contents: write
@@ -43,6 +43,14 @@ jobs:
           json.dump({'data':out},open('data/raw/mapillary/bilbao.json','w'))
           print('total',len(out))
           P
+      - name: Fotos de muestra
+        env:
+          MLY: ${{ secrets.MAPILLARY_TOKEN }}
+        run: |
+          mkdir -p data/raw/mapillary/muestra
+          for id in $(cat tools/mly_sample.txt); do
+            u=$(curl -sf -G "https://graph.mapillary.com/$id" --data-urlencode "access_token=$MLY" --data-urlencode "fields=thumb_1024_url" | python3 -c "import json,sys;print(json.load(sys.stdin)['thumb_1024_url'])") && curl -sfL "$u" -o "data/raw/mapillary/muestra/$id.jpg" && echo ok $id
+          done
       - name: Guardar
         run: |
           git config user.name "github-actions[bot]"
