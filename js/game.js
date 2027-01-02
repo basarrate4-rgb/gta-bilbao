@@ -1598,6 +1598,31 @@ function rotulos(){const AN=8;if(!BSIG.length||!(D.pois&&D.pois.length))return;c
  for(const b of B.values()){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(b.P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(b.U,2));g.setAttribute('normal',new THREE.Float32BufferAttribute(b.N,3));g.setIndex(b.X);const ms=new THREE.Mesh(g,mats[b.a]);scene.add(ms);addCull(ms,520)}
  const awM=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});let naw=0;for(const b of B.values())if(b.AW.length){naw+=b.AW.length/18;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(b.AW,3));g.setAttribute('color',new THREE.Float32BufferAttribute(b.AWC,3));g.computeVertexNormals();const ms=new THREE.Mesh(g,awM);scene.add(ms);addCull(ms,520)}
  console.log('rótulos',SG.length,'toldos',naw)}
+/* aviones: reactores de pasillo único que cruzan el cielo, la mayoría rumbo al aeropuerto de Loiu (al norte), con luces de navegación y estela */
+const PLANES=[];let PLREADY=0;
+function planeMesh(k){const S=3.5,g=new THREE.Group(),M=(c,e)=>new THREE.MeshLambertMaterial({color:c,fog:false,emissive:e||0x000000}),white=M('#f1f3f5'),grey=M('#9aa3ab'),dark=M('#2f353b');
+ const TAIL=['#c8102e','#0b3d91','#f2b705','#1a7f5a','#5b2a86','#e35205'][k%6],tail=M(TAIL);
+ const L=37*S,R=2*S,fus=new THREE.Mesh(new THREE.CylinderGeometry(R,R,L*.78,12),white);fus.rotation.z=Math.PI/2;g.add(fus);
+ const nose=new THREE.Mesh(new THREE.SphereGeometry(R,12,8,0,Math.PI*2,0,Math.PI/2),white);nose.rotation.z=-Math.PI/2;nose.scale.set(1,1.6,1);nose.position.x=L*.39;g.add(nose);
+ const tc=new THREE.Mesh(new THREE.ConeGeometry(R,L*.22,12),white);tc.rotation.z=Math.PI/2;tc.position.x=-L*.5;g.add(tc);
+ const wingShape=(span,root,tip,sweep)=>{const sh=new THREE.Shape();sh.moveTo(0,0);sh.lineTo(-sweep,span);sh.lineTo(-sweep-tip,span);sh.lineTo(-root,0);sh.lineTo(0,0);const ge=new THREE.ExtrudeGeometry(sh,{depth:.35*S,bevelEnabled:false});ge.rotateX(Math.PI/2);return ge};
+ for(const sd of [1,-1]){const w=new THREE.Mesh(wingShape(17*S,7*S,2*S,6*S),grey);w.position.set(L*.08,-R*.5,0);w.scale.z=sd;g.add(w);
+  const hs=new THREE.Mesh(wingShape(6*S,3.5*S,1.4*S,3*S),grey);hs.position.set(-L*.4,R*.2,0);hs.scale.z=sd;g.add(hs);
+  const en=new THREE.Mesh(new THREE.CylinderGeometry(1*S,.9*S,4.2*S,10),dark);en.rotation.z=Math.PI/2;en.position.set(L*.12,-R*1.3,sd*5.8*S);g.add(en);
+  const nl=new THREE.Mesh(new THREE.SphereGeometry(.6*S,6,4),new THREE.MeshBasicMaterial({color:sd>0?'#ff2a2a':'#2aff5a',fog:false}));nl.position.set(L*.08-6*S-1*S,-R*.5,sd*17*S);g.add(nl)}
+ const vs=new THREE.Shape();vs.moveTo(0,0);vs.lineTo(-5*S,7.5*S);vs.lineTo(-7.5*S,7.5*S);vs.lineTo(-7*S,0);vs.lineTo(0,0);const vg=new THREE.ExtrudeGeometry(vs,{depth:.4*S,bevelEnabled:false});const vt=new THREE.Mesh(vg,tail);vt.position.set(-L*.36,R*.6,-.2*S);g.add(vt);
+ const belly=new THREE.Mesh(new THREE.CylinderGeometry(R*1.01,R*1.01,L*.6,12,1,true,Math.PI*.15,Math.PI*.7),tail);belly.rotation.z=Math.PI/2;belly.rotation.x=Math.PI;g.add(belly);
+ const strobe=new THREE.Mesh(new THREE.SphereGeometry(.9*S,6,4),new THREE.MeshBasicMaterial({color:'#ffffff',fog:false}));strobe.position.set(0,-R*1.05,0);g.add(strobe);g.userData.strobe=strobe;
+ /* estelas de condensación detrás de los motores (solo en los que van altos) */
+ const tr=new THREE.Mesh(new THREE.PlaneGeometry(260*S,1.6*S),new THREE.MeshBasicMaterial({color:'#ffffff',transparent:true,opacity:.55,fog:false,side:THREE.DoubleSide,depthWrite:false}));tr.rotation.x=Math.PI/2;tr.position.set(-L*.5-130*S,-R*1.3,0);g.add(tr);g.userData.trail=tr;
+ g.traverse(o=>{o.castShadow=false;o.frustumCulled=false});return g}
+function planeSpawn(p,first){const o=P.car||P,S=3.5,toLoiu=Math.random()<.65;let a=toLoiu?Math.atan2(-16700-o.y,10000-o.x)+(Math.random()-.5)*.5:Math.random()*Math.PI*2;
+ const side=(Math.random()-.5)*2*900,far=first?(Math.random()-.5)*3000:-1900,dx=Math.cos(a),dy=Math.sin(a);
+ p.x=o.x+dx*far-dy*side;p.y=o.y+dy*far+dx*side;p.a=a;p.hi=!toLoiu&&Math.random()<.6;p.alt=HT(o.x,o.y)+(p.hi?(280+Math.random()*80)*S:(140+Math.random()*90)*S);
+ p.v=(p.hi?230:85)*S;p.vz=toLoiu?-2.2*S:(p.hi?0:1.5*S);p.m.rotation.set(0,-a,0);p.m.rotateZ(p.vz<0?-.05:p.vz>0?.06:0);p.m.userData.trail.visible=p.hi}
+function planes(){for(let i=0;i<4;i++){const m=planeMesh(i+Math.floor(Math.random()*6)),p={m};m.scale.setScalar(1);scene.add(m);planeSpawn(p,true);PLANES.push(p)}PLREADY=1}
+function planeTick(dt){if(!PLREADY)return;const o=P.car||P,t=performance.now();for(const p of PLANES){p.x+=Math.cos(p.a)*p.v*dt;p.y+=Math.sin(p.a)*p.v*dt;p.alt+=p.vz*dt;
+  p.m.position.set(p.x,p.alt,p.y);p.m.userData.strobe.visible=(t/1000%1.2)<.08;const d=Math.hypot(p.x-o.x,p.y-o.y);if(d>1950&&((p.x-o.x)*Math.cos(p.a)+(p.y-o.y)*Math.sin(p.a))>0)planeSpawn(p,false)}}
 function raisedGardens(){const hiTex=GHI.hiTex;const grass=hiTex(q=>{const p=photoPat(q,'leaf',.25);q.fillStyle='#4f7a34';q.fillRect(0,0,512,512);if(p){q.fillStyle=p;q.fillRect(0,0,512,512)}},1/40,1/40,512,512),curb=L('#c9c4b8'),B=new Map();let n=0;
  for(const q of D.polys){if(q.k!=='g')continue;const P=q.p,xs=[],ys=[];let A=0;for(let i=0;i<P.length-2;i+=2){A+=P[i]*P[i+3]-P[i+2]*P[i+1]}A=Math.abs(A)/2/((D.S||3.5)**2);if(A>3000||A<6)continue;
   let gl=1e9,gx=0,gy=0;const m=P.length/2;for(let i=0;i<P.length;i+=2){gl=Math.min(gl,HT(P[i],P[i+1]));gx+=P[i];gy+=P[i+1]}gx/=m;gy/=m;
@@ -1628,7 +1653,7 @@ function chunkAll(){const big=[];scene.traverse(o=>{if(o.isInstancedMesh&&!o.use
   par.remove(im)}}
 function addCull(o,f){const g=o.geometry;if(!o.isInstancedMesh){g.computeBoundingSphere()}const bs=o.isInstancedMesh?o.boundingSphere:g.boundingSphere;if(bs)CULL.push({o,x:bs.center.x,z:bs.center.z,r:bs.radius,f})}
 let cullF=0;function cullTick(){if((cullF++)%15)return;const far=(scene.fog?scene.fog.far:1100)+60,o=P.car||P,cx=o.x,cz=o.y;for(const c of CULL)c.o.visible=Math.hypot(c.x-cx,c.z-cz)<(c.f||far)+c.r}
-function render(){const dt=Math.min(.05,CLK.getDelta());if(!ready){R3.render(scene,cam);return}cullTick();if(frame%10===0)tlTick();busTick(dt);
+function render(){const dt=Math.min(.05,CLK.getDelta());if(!ready){R3.render(scene,cam);return}cullTick();if(frame%10===0)tlTick();busTick(dt);planeTick(dt);
  for(const c of cars){const ca=Math.cos(c.a),sa=Math.sin(c.a);c.mesh.position.set(c.x,HT(c.x,c.y),c.y);c.mesh.rotation.order='YZX';c.mesh.rotation.y=-c.a;c.mesh.rotation.z=Math.atan2(HT(c.x+ca*7,c.y+sa*7)-HT(c.x-ca*7,c.y-sa*7),14);c.mesh.rotation.x=-Math.atan2(HT(c.x-sa*3.5,c.y+ca*3.5)-HT(c.x+sa*3.5,c.y-ca*3.5),7);if(c.mesh.userData.crank){c.ph=(c.ph||0)+c.v*.22;c.mesh.userData.crank.rotation.z=-c.ph}if(c.cop){const on=Math.floor(frame/8)%2;c.mesh.userData.l[0].material=on?mRed:mDark;c.mesh.userData.l[1].material=on?mDark:mBlue}}
  for(const p of peds)syncPerson(p,false,dt);for(const m of MEDS)syncPerson(m,false,dt);
  const walking=Math.hypot(...input())>.1;if(walking&&!P.car)P.ph=(P.ph||0)+.25;syncPerson(P,true,dt);
@@ -1681,7 +1706,7 @@ function setup(data,saved){D=data;WX=D.W;WY=D.H;X0=D.X0||0;Y0=D.Y0||0;
  gTex.minFilter=THREE.LinearMipmapLinearFilter;const gm=new THREE.Mesh(tg,gmat);scene.add(gm);
  const og=new THREE.PlaneGeometry(9000,9000,180,180);og.rotateX(-Math.PI/2);og.translate(X0+WX/2,0,Y0+WY/2);{const pa=og.attributes.position;for(let i=0;i<pa.count;i++){const x=pa.getX(i),z=pa.getZ(i),inside=x>X0+60&&x<X0+WX-60&&z>Y0+60&&z<Y0+WY-60;pa.setY(i,inside?-60:HT(x,z)-1)}}og.computeVertexNormals();
  const out=new THREE.Mesh(og,L('#8f8a80'));scene.add(out);
- buildCity();try{streetKit()}catch(e){console.warn('streetKit',e)}try{bilbobus()}catch(e){console.warn('bilbobus',e)}try{raisedGardens()}catch(e){console.warn('jardines',e)}try{rotulos()}catch(e){console.warn('rotulos',e)}try{parqueCasilda()}catch(e){console.warn('parque',e)}try{chunkAll()}catch(e){console.warn('chunk',e)}buildGraph();
+ buildCity();try{streetKit()}catch(e){console.warn('streetKit',e)}try{bilbobus()}catch(e){console.warn('bilbobus',e)}try{raisedGardens()}catch(e){console.warn('jardines',e)}try{rotulos()}catch(e){console.warn('rotulos',e)}try{planes()}catch(e){console.warn('aviones',e)}try{parqueCasilda()}catch(e){console.warn('parque',e)}try{chunkAll()}catch(e){console.warn('chunk',e)}buildGraph();
  const dol=D.paths.find(p=>p.n.startsWith('Dolores Ibarruri'));let sx=X0+WX/2,sy=Y0+WY/2;if(dol){const m=Math.floor(dol.p.length/4)*2;sx=dol.p[m];sy=dol.p[m+1]}
  const al=(D.pois||[]).find(p=>/^la alh[oó]ndiga$/i.test(p.n)),door=alhondiga(al?al.x:sx,al?al.y:sy);if(al&&door){sx=door[0];sy=door[1]}
  for(let r=4;r<300&&!walkable(cellAt(sx,sy));r+=4)sx+=r%8?r:-r;
